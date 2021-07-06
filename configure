@@ -66,14 +66,24 @@ TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 #Commands
 SBT=sbt -J-Xmx16G -J-Xss8M
 
+# Default parameters
+isa_string ?= rv32i
+progmem_depth_bits ?= 16
+debug ?= true
+
+MAINPARAMS = -isa_string \$(isa_string) \\
+			-progmem_depth_bits \$(progmem_depth_bits) \\
+			-debug \$(debug)
+
 TOUCH=touch -r
 `for i in ${VPATHDIRS}; do
     echo vpath %.scala \\$\(SCALAPATH\)/$i
 done`
-.PHONY: all help doc clean \$(MODULES)
+.PHONY: all test help doc clean \$(MODULES)
 
 
-all: \$(TARGETS) \$(TEST_TARGETS)
+all: \$(TARGETS)
+test: \$(TEST_TARGETS)
 
 
 #Recipes for individual modules
@@ -96,7 +106,7 @@ done`
 	\$(eval package:=\$(basename \$(notdir \$@)))
 	\$(eval class:=\$(basename \$(notdir \$@)))
 	\$(eval testbenchfile:=\$(dir \$<)tb_\$(notdir \$<))
-	\$(SBT) 'runMain \$(PACKAGE).\$(class) -td \$(VERILOGPATH)'
+	\$(SBT) 'runMain \$(PACKAGE).\$(class) \$(MAINPARAMS) -td \$(VERILOGPATH)' 
 	@#Test if testbech generator exists and compile it
 	@if [ -f \$(testbenchfile) ]; then \\
 		\$(SBT) 'runMain \$(package).tb_\$(class) -td \$(VERILOGPATH)'; \\

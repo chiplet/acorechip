@@ -16,45 +16,111 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val programming_iface = new ProgIface(depth_bits=progmem_depth_bits)
   val prog_write_en = Input(Bool())
 
+  val core_fault = Output(Bool())
+
   val core_en = Input(Bool())
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
 
 /** Module definition for ACoreChip */
-class ACoreChip extends Module {
+class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends Module {
   val io = IO(new ACoreChipIO)
 
   //=========================================== Submodules =============================================
-  val a_core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=false, enable_rvfi=false))
-  a_core.io.programming_iface <> io.programming_iface
-  a_core.io.prog_write_en := io.prog_write_en
-  a_core.io.core_en := io.core_en
+  val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=false, enable_rvfi=false))
+  core.io.programming_iface <> io.programming_iface
+  core.io.prog_write_en := io.prog_write_en
+  core.io.core_en := io.core_en
 
   //================================== Connections between modules ==================================== 
+
+  //================================= Connections to external world =================================== 
+  io.core_fault := core.io.core_fault
+
 }
 
 /** This gives you verilog */
-object ACoreChip extends App {
-    chisel3.Driver.execute(args, () => new ACoreChip)
+object ACoreChip extends App with OptionParser {
+  // Parse command-line arguments
+  val (options, arguments) = getopts(default_opts, args.toList)
+  printopts(options, arguments)
+
+  // parse options isa_string from isa string and update ACoreOptions state
+  val isa_string = options("isa_string")
+  if (!ACoreOptions.from(isa_string)) {
+    println("Error: Could not parse A-Core options from \"-isa_string "+isa_string+"\"")
+    sys.exit(-1)
+  }
+  println(ACoreOptions)
+
+  chisel3.Driver.execute(arguments.toArray, () => new ACoreChip(
+    progmem_depth_bits=options("progmem_depth_bits").toInt,
+    debug=options("debug").toBoolean,
+  ))
 }
 
-/** This is a simple unit tester for demonstration purposes */
-class UnitTester(c: ACoreChip) extends DspTester(c) {
-    // Tests are here 
-    /*
-    poke(c.io.A(0).real, 5)
-    poke(c.io.A(0).imag, 102)
-    step(5)
-    fixTolLSBs.withValue(1) {
-        expect(c.io.B(0).real, 5)
-        expect(c.io.B(0).imag, 102)
-    }
-    */
-}
+/** Module-specific command-line option parser */
+trait OptionParser {
+  // Module specific command-line option flags
+  val available_opts: List[String] = List(
+      "-isa_string",
+      "-progmem_depth_bits",
+      "-debug",
+  )
 
-/** Unit test driver */
-object UnitTestDriver extends App {
-    iotesters.Driver.execute(args, () => new ACoreChip) {
-        c => new UnitTester(c)
+  // Default values for the command-line options
+  val default_opts : Map[String, String] = Map(
+    "isa_string"->"rv32i",
+    "progmem_depth_bits"->"16",
+    "debug"->"false",
+  )
+
+  /** Recursively parse option flags from command line args
+   * @param options Map of command line option names to their respective values.
+   * @param arguments List of arguments to parse.
+   * @return a tuple whose first element is the map of parsed options to their values 
+   *         and the second element is the list of arguments that don't take any values.
+   */
+  def getopts(options: Map[String, String], arguments: List[String]) : (Map[String, String], List[String]) = {
+    val usage = s"""
+      |Usage: ${this.getClass.getName.replace("$","")} [-<option> <argument>]
+      |
+      | Options
+      |     -debug              [Boolean] : Generate debug nets. Default "false"
+      |     -isa_string         [String]  : RISC-V ISA string. Default "rv32i"
+      |     -progmem_depth_bits [Int]     : Program memory address bus depth in bits. Default "16"
+      |     -h                            : Show this help message.
+      """.stripMargin
+
+    // Parse next elements in argument list
+    arguments match {
+      case "-h" :: tail => {
+        println(usage)
+        sys.exit
+      }
+      case option :: value :: tail if available_opts contains option => {
+        val (newopts, newargs) = getopts(
+            options ++ Map(option.replace("-","") -> value), tail
+        )
+        (newopts, newargs)
+      }
+      case argument :: tail => {
+        val (newopts, newargs) = getopts(options, tail)
+        (newopts, argument.toString +: newargs)
+      }
+      case Nil => (options, arguments)
     }
+  }
+
+  /** Print parsed options and arguments to stdout */
+  def printopts(options: Map[String, String], arguments: List[String]) = {
+      println("Command line options:")
+      for ((k,v) <- options) {
+        println(s"  $k = $v")
+      }
+      println("Command line arguments:")
+      for (arg <- arguments) {
+        println(s"  $arg")
+      }
+  }
 }

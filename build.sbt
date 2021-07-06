@@ -88,4 +88,5 @@ libraryDependencies  ++= Seq(
 
 // Put your git-version controlled snapshots here
 //libraryDependencies += "Chisel-blocks" %% "someblock" % gitSubmoduleHashSnapshotVersion("someblock")
+libraryDependencies += "Chisel-blocks" %% "a_core_base_chisel" % gitSubmoduleHashSnapshotVersion("a_core_base_chisel")
 

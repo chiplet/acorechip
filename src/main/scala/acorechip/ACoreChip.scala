@@ -22,12 +22,18 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
 
+// TODO: Should this reuse a_core_base_chisel DebugIO instead?
+class DebugIO extends Bundle {
+  val instruction_text = Output(Bits(48.W))
+}
+
 /** Module definition for ACoreChip */
-class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends Module {
+class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends MultiIOModule {
   val io = IO(new ACoreChipIO)
+  val debug_io = if (debug) Some(IO(new DebugIO)) else None
 
   //=========================================== Submodules =============================================
-  val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=false, enable_rvfi=false))
+  val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
   core.io.programming_iface <> io.programming_iface
   core.io.prog_write_en := io.prog_write_en
   core.io.core_en := io.core_en
@@ -36,6 +42,9 @@ class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends Mo
 
   //================================= Connections to external world =================================== 
   io.core_fault := core.io.core_fault
+  if (debug) {
+    debug_io.get.instruction_text := core.debug_io.get.instruction_text
+  }
 
 }
 

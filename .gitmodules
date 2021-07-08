@@ -1,3 +1,6 @@
 [submodule "a_core_base_chisel"]
 	path = a_core_base_chisel
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/a_core_base_chisel.git
+[submodule "RAM"]
+	path = RAM
+	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/RAM.git

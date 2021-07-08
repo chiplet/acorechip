@@ -9,6 +9,7 @@ import chisel3.experimental._
 import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
 import a_core_base_chisel._
+import ram._
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
@@ -28,7 +29,7 @@ class DebugIO extends Bundle {
 }
 
 /** Module definition for ACoreChip */
-class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends MultiIOModule {
+class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = false) extends MultiIOModule {
   val io = IO(new ACoreChipIO)
   val debug_io = if (debug) Some(IO(new DebugIO)) else None
 
@@ -38,7 +39,11 @@ class ACoreChip(progmem_depth_bits: Int = 16, debug: Boolean = false) extends Mu
   core.io.prog_write_en := io.prog_write_en
   core.io.core_en := io.core_en
 
+  val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
+
   //================================== Connections between modules ==================================== 
+  ram.bus_io.bulk <> core.bus_io
+  ram.bus_io.sel := true.B // TODO: connect to bus decoder
 
   //================================= Connections to external world =================================== 
   io.core_fault := core.io.core_fault
@@ -63,6 +68,7 @@ object ACoreChip extends App with OptionParser {
   println(ACoreOptions)
 
   chisel3.Driver.execute(arguments.toArray, () => new ACoreChip(
+    XLEN=ACoreOptions.xlen,
     progmem_depth_bits=options("progmem_depth_bits").toInt,
     debug=options("debug").toBoolean,
   ))

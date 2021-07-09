@@ -47,29 +47,150 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val gpio = Module(new GPIO(XLEN=XLEN))
 
   //================================== Connections between modules ==================================== 
-  // FIXME: figure out how to do multiple bulk connections
-  // ram.bus_io.bulk <> core.bus_io
-  // gpio.bus_io.bulk <> core.bus_io
-  ram.bus_io.bulk.addr := core.bus_io.addr
-  ram.bus_io.bulk.wdata := core.bus_io.wdata
-  ram.bus_io.bulk.ren := core.bus_io.ren
-  ram.bus_io.bulk.wen := core.bus_io.wen
-  ram.bus_io.bulk.op_width := core.bus_io.op_width
+  // make bulk connections first
+  ram.bus_io.bulk <> core.bus_io
+  gpio.bus_io.bulk <> core.bus_io
 
-  gpio.bus_io.bulk.addr := core.bus_io.addr
-  gpio.bus_io.bulk.wdata := core.bus_io.wdata
-  gpio.bus_io.bulk.ren := core.bus_io.ren
-  gpio.bus_io.bulk.wen := core.bus_io.wen
-  gpio.bus_io.bulk.op_width := core.bus_io.op_width
+  /** Define new convenience methods for [[String]] type */
+  implicit class StringHelpers(str: String) {
+    /** Convert number from chisel string representation to BigInt */
+    def toBigInt = {
+      val (base, num) = str.splitAt(1)
+      val radix = base match {
+        case "x" | "h" => 16
+        case "d" => 10
+        case "o" => 8
+        case "b" => 2
+        case _ => throw new IllegalArgumentException(s"""Could not parse number from string "$str", invalid base '$base'""")
+      }
+      BigInt(num.filterNot(_ == '_'), radix)
+    }
+  }
 
-  val ram_rdata = ram.bus_io.bulk.rdata
-  val gpio_rdata = gpio.bus_io.bulk.rdata
-  val rdata = ram_rdata | gpio_rdata
-  core.bus_io.rdata := rdata
+  /** Enumeration of memory access modes
+    *
+    * R  - read only
+    * W  - write only
+    * RW - read/write
+    */
+  object MemoryMode extends Enumeration {
+    type MemoryMode = Value
+    val R  = Value
+    val W  = Value
+    val RW = Value
+  }
 
-  // FIXME: these should not be asserted at the same time!
-  ram.bus_io.sel := true.B // TODO: connect to bus decoder
-  gpio.bus_io.sel := true.B // TODO: connect to bus decoder
+  /** Type for representing memory ranges for memory mapped IO
+    *
+    * @param begin First address of the memory range as [[BigInt]]
+    * @param end address of the memory range as [[BigInt]]
+    * @param mode Access mode of the memory region as indicated by [[MemoryMode]]
+    */
+  class MemoryRange(val begin: BigInt, val end: BigInt, val mode: MemoryMode.MemoryMode) {
+    // assert valid address range bounds
+    if (end < begin) {
+      throw new IllegalArgumentException(s"Invalid range: [$begin, $end].")
+    }
+
+    override def toString : String = s"MemoryRange [0x%08x, 0x%08x] $mode".format(begin, end)
+  }
+  /** Companion object for [[MemoryRange]] with additional constructor functions */
+  object MemoryRange {
+
+    /** Used to construct [[MemoryRange]] without the `new` keyword */
+    def apply(begin: BigInt, end: BigInt, mode: MemoryMode.MemoryMode) = {
+      new MemoryRange(begin, end, mode)
+    }
+
+    /** Alternative constructor for [[MemoryRange]]
+      *
+      * @param begin First address of the memory range in Chisel string format
+      * @param end Last address of the memory range in Chisel string format
+      * @param mode Access mode of the memory region as indicated by [[MemoryMode]]
+      */
+    def apply(begin: String, end: String, mode: MemoryMode.MemoryMode) = {
+      new MemoryRange(begin.toBigInt, end.toBigInt, mode)
+    }
+
+    /** Alternative constructor for [[MemoryRange]]
+      *
+      * @param begin First address of the memory range in Chisel string format
+      * @param depth Depth of the memory range starting at `begin`
+      * @param mode Access mode of the memory region as indicated by [[MemoryMode]]
+      */
+    def apply(begin: String, depth: Int, mode: MemoryMode.MemoryMode) = {
+      // assert valid depth
+      if (depth < 1) {
+        throw new IllegalArgumentException(s"Memory depth must be greater than zero bits")
+      }
+      val begin_int = begin.toBigInt
+      val end_int = begin_int + BigInt(scala.math.pow(2, depth).toInt)
+      new MemoryRange(begin_int, end_int, mode)
+    }
+  }
+
+  // map from bus device objects to their corresponding address range definitions
+  val mem_map = Map (
+    ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
+    gpio  -> MemoryRange(begin="h4000_0000", end="h4000_0000", mode=MemoryMode.RW),
+  )
+
+  // print memory map
+  println("Memory map:")
+  for ((module, range) <- mem_map) {
+    println(s"$module : $range")
+  }
+
+  // TODO: generate bus decoder and read mux from memory map
+
+  /** Generate bus decoder which drives device select signals */
+  def bus_decoder(bus_host: BusIface, mem_map: Map[_ <: BusDevice, MemoryRange]) = {
+    // assert that map is not empty
+    if (mem_map.isEmpty) {
+      throw new IllegalArgumentException("Memory map must not be empty")
+    }
+    for ((module, range) <- mem_map) {
+      module.bus_io.sel := 0.U // disable device by default
+
+      // enable on reads if memory range is read only or read/write
+      if (range.mode == MemoryMode.R || range.mode == MemoryMode.RW) {
+        when (bus_host.ren && range.begin.U <= bus_host.addr && bus_host.addr <= range.end.U) {
+          module.bus_io.sel := 1.U
+        }
+      }
+
+      // enable on writes if memory range is write only or read/write
+      if (range.mode == MemoryMode.W || range.mode == MemoryMode.RW) {
+        when (bus_host.wen && range.begin.U <= bus_host.addr && bus_host.addr <= range.end.U) {
+          module.bus_io.sel := 1.U
+        }
+      }
+    }
+  }
+
+  /** Generate read mux from memory map */
+  def bus_read_mux(bus_host: BusIface, mem_map: Map[_ <: BusDevice, MemoryRange]) : UInt = {
+    // assert that map is not empty
+    if (mem_map.isEmpty) {
+      throw new IllegalArgumentException("Memory map must not be empty")
+    }
+    val read_mux_out = WireDefault(0.U)
+    for ((module, range) <- mem_map) {
+      when (range.begin.U <= bus_host.addr && bus_host.addr <= range.end.U) {
+        read_mux_out := module.bus_io.bulk.rdata
+      }
+    }
+    read_mux_out
+  }
+
+  // override rdata connections
+  // val ram_rdata = ram.bus_io.bulk.rdata
+  // val gpio_rdata = gpio.bus_io.bulk.rdata
+  // val rdata = ram_rdata | gpio_rdata
+
+  bus_decoder(core.bus_io, mem_map)
+  core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
+  // core.bus_io.rdata := ram.bus_io.bulk.rdata
 
   //================================= Connections to external world =================================== 
 

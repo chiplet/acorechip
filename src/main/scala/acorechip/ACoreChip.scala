@@ -46,7 +46,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
 
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
-  val gpio = Module(new GPIO(XLEN=XLEN))
+  val gpio = Module(new GPIO(XLEN=XLEN, location="h4000_0000"))
 
   //================================== Connections between modules ==================================== 
   // make bulk connections first

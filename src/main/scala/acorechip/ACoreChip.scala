@@ -9,7 +9,9 @@ import chisel3.experimental._
 import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
 import a_core_base_chisel._
+import bus._
 import ram._
+import gpio._
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
@@ -18,8 +20,11 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val prog_write_en = Input(Bool())
 
   val core_fault = Output(Bool())
-
   val core_en = Input(Bool())
+
+  // GPIO
+  val gpio = Output(UInt(8.W))
+
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
 
@@ -39,13 +44,37 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   core.io.prog_write_en := io.prog_write_en
   core.io.core_en := io.core_en
 
+  // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
+  val gpio = Module(new GPIO(XLEN=XLEN))
 
   //================================== Connections between modules ==================================== 
+  // make bulk connections first
   ram.bus_io.bulk <> core.bus_io
-  ram.bus_io.sel := true.B // TODO: connect to bus decoder
+  gpio.bus_io.bulk <> core.bus_io
+
+  // map from bus device objects to their corresponding address range definitions
+  val mem_map = Map (
+    ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
+    gpio  -> MemoryRange(begin="h4000_0000", end="h4000_0000", mode=MemoryMode.RW),
+  )
+
+  // sanity check
+  disallow_overlapping_regions(mem_map)
+
+  // print memory map
+  println("Memory map:")
+  for ((module, range) <- mem_map) {
+    println(s"$module : $range")
+  }
+  // generate bus decoder and read multiplexer based on memory map
+  bus_decoder(core.bus_io, mem_map) // connect memory peripheral device select lines
+  core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
   //================================= Connections to external world =================================== 
+
+  io.gpio := gpio.io.out
+
   io.core_fault := core.io.core_fault
   if (debug) {
     debug_io.get.instruction_text := core.debug_io.get.instruction_text

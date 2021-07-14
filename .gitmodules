@@ -4,3 +4,6 @@
 [submodule "RAM"]
 	path = RAM
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/RAM.git
+[submodule "GPIO"]
+	path = GPIO
+	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/GPIO.git

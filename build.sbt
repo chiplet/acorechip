@@ -90,4 +90,5 @@ libraryDependencies  ++= Seq(
 //libraryDependencies += "Chisel-blocks" %% "someblock" % gitSubmoduleHashSnapshotVersion("someblock")
 libraryDependencies += "Chisel-blocks" %% "a_core_base_chisel" % gitSubmoduleHashSnapshotVersion("a_core_base_chisel")
 libraryDependencies += "Chisel-blocks" %% "ram" % gitSubmoduleHashSnapshotVersion("RAM")
+libraryDependencies += "Chisel-blocks" %% "gpio" % gitSubmoduleHashSnapshotVersion("GPIO")
 

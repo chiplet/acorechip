@@ -28,7 +28,8 @@ git submodule update --init
 SUBMODULES="\
     a_core_base_chisel \
     RAM \
-    GPIO 
+    GPIO \
+    JTAG
     "
 for module in $SUBMODULES; do
     cd ${DIR}/${module}

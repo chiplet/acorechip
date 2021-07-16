@@ -48,7 +48,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   //=========================================== Submodules =============================================
 
   val jtag_config = jtagConfig(
-    irLength = 4,
+    irLength = 8,
     idcode = idcodeConfig(1, 1, 1),
     registers=Seq(
       registerConfig("b00000001", 0, progmem_depth_bits, chainType.UpdateChain), 	// programming_iface.addr 

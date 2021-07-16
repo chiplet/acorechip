@@ -55,7 +55,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   ram.bus_io.bulk <> core.bus_io
   gpo.bus_io.bulk <> core.bus_io
   gpi.bus_io.bulk <> core.bus_io
-  gpi.io.in := 2.U // just some default value
+  gpi.io.in := 10.U // just some default value
 
   // map from bus device objects to their corresponding address range definitions
   val mem_map = Map (

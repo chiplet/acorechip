@@ -64,9 +64,9 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
   core.io.core_en := io.core_en
 
-  core.io.prog_write_en := jtag.tdrio.out(1)
-  core.io.programming_iface.addr := jtag.tdrio.out(2) 
-  core.io.programming_iface.data := jtag.tdrio.out(3) 
+  core.io.programming_iface.addr := jtag.tdrio.out(1)
+  core.io.programming_iface.data := jtag.tdrio.out(2) 
+  core.io.prog_write_en := jtag.tdrio.out(3)
 
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))

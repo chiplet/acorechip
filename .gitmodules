@@ -10,3 +10,6 @@
 [submodule "JTAG"]
 	path = JTAG
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/JTAG.git
+[submodule "PROGMEM"]
+	path = PROGMEM
+	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/progmem.git

@@ -10,6 +10,7 @@ import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
 import a_core_base_chisel._
 import bus._
+import progmem._
 import ram._
 import gpio._
 import jtag._
@@ -64,11 +65,12 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
   core.io.core_en := io.core_en
 
-  core.io.programming_iface.addr := jtag.tdrio.out(1)
-  core.io.programming_iface.data := jtag.tdrio.out(2) 
-  core.io.prog_write_en := jtag.tdrio.out(3)
+  //core.io.programming_iface.addr := jtag.tdrio.out(1)
+  //core.io.programming_iface.data := jtag.tdrio.out(2) 
+  //core.io.prog_write_en := jtag.tdrio.out(3)
 
   // TODO: the start address should probably be provided using mem_map instead
+  val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
   val gpio = Module(new GPIO(XLEN=XLEN))
 
@@ -95,6 +97,14 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   bus_decoder(core.bus_io, mem_map) // connect memory peripheral device select lines
   core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
+  //progmem
+  core.io.mem_data_addr := progmem.io.mem_data_out
+  progmem.io.mem_data_addr := core.io.mem_data_addr
+
+  progmem.io.programming_iface.addr := jtag.tdrio.out(1)
+  progmem.io.programming_iface.data := jtag.tdrio.out(2)
+  progmem.io.prog_write_en := jtag.tdrio.out(3)
+
   //================================= Connections to external world =================================== 
 
   io.gpio := gpio.io.out
@@ -104,6 +114,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
     debug_io.get.instruction_text := core.debug_io.get.instruction_text
   }
 
+  //jtag
   jtag.io.tapRST 	<> io.tapRST
   jtag.io.TCK		<> io.TCK
   jtag.io.TMS		<> io.TMS

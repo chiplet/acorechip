@@ -47,7 +47,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
 
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
-  val gpo = Module(new GPO(XLEN=XLEN, location="h4000_0000"))
+  val gpo = Module(new GPO(XLEN=XLEN, location="h4000_0000", bits=10))
   val gpi = Module(new GPI(XLEN=XLEN, location="h6000_0000"))
 
   //================================== Connections between modules ==================================== 
@@ -55,13 +55,13 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   ram.bus_io.bulk <> core.bus_io
   gpo.bus_io.bulk <> core.bus_io
   gpi.bus_io.bulk <> core.bus_io
-  gpi.io.in := 10.U // just some default value
+  gpi.io.in := 4.U // just some default value
 
   // map from bus device objects to their corresponding address range definitions
   val mem_map = Map (
     ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
     gpo  -> MemoryRange(begin="h4000_0000", end="h4000_0000", mode=MemoryMode.RW),
-    gpi  -> MemoryRange(begin="h6000_0000", end="h6000_0000", mode=MemoryMode.RW),
+    gpi  -> MemoryRange(begin="h6000_0000", end="h6000_0000", mode=MemoryMode.R),
   )
 
   // sanity check

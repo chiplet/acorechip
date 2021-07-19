@@ -98,7 +98,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
   //progmem
-  core.io.mem_data_addr := progmem.io.mem_data_out
+  core.io.mem_data_out := progmem.io.mem_data_out
   progmem.io.mem_data_addr := core.io.mem_data_addr
 
   progmem.io.programming_iface.addr := jtag.tdrio.out(1)

@@ -97,13 +97,13 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   bus_decoder(core.bus_io, mem_map) // connect memory peripheral device select lines
   core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
-  //progmem
-  core.io.mem_data_out := progmem.io.mem_data_out
-  progmem.io.mem_data_addr := core.io.mem_data_addr
-
   progmem.io.programming_iface.addr := jtag.tdrio.out(1)
   progmem.io.programming_iface.data := jtag.tdrio.out(2)
   progmem.io.prog_write_en := jtag.tdrio.out(3)
+
+  //progmem
+  core.io.progmem_data := progmem.io.mem_data_out
+  progmem.io.mem_data_addr := core.io.progmem_addr
 
   //================================= Connections to external world =================================== 
 

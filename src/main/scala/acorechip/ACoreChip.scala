@@ -65,7 +65,6 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
   core.io.core_en := io.core_en
 
-
   // TODO: the start address should probably be provided using mem_map instead
   val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))

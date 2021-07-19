@@ -62,11 +62,11 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val jtag = Module(new JTAG(config=jtag_config)) 
 
   //=========================================== Submodules =============================================
-  val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
+  val core = Module(new a_core_base_chisel(debug=debug, enable_rvfi=false))
   core.io.core_en := io.core_en
 
-  // TODO: the start address should probably be provided using mem_map instead
   val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
+  // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
   val gpio = Module(new GPIO(XLEN=XLEN))
 
@@ -120,8 +120,9 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
 
   //TODO: Figure out what is not connected
   jtag.tdrio.in 		:= DontCare
-  jtag.debug.get.idcode.get 	:= DontCare
-
+  if (debug) {
+    jtag.debug.get.idcode.get 	:= DontCare
+  }
 }
 
 /** This gives you verilog */

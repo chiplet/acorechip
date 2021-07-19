@@ -10,14 +10,23 @@ import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
 import a_core_base_chisel._
 import bus._
+import progmem._
 import ram._
 import gpio._
+import jtag._
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   // TODO: Replace with JTAG based programming interface
-  val programming_iface = new ProgIface(depth_bits=progmem_depth_bits)
-  val prog_write_en = Input(Bool())
+  //val programming_iface = new ProgIface(depth_bits=progmem_depth_bits)
+  //val prog_write_en = Input(Bool())
+
+  //Jtag IOs
+  val tapRST = Input(Bool())
+  val TCK = Input(Bool())
+  val TMS = Input(Bool())
+  val TDI = Input(Bool())
+  val TDO = Output(new Tristate())
 
   val core_fault = Output(Bool())
   val core_en = Input(Bool())
@@ -37,14 +46,28 @@ class DebugIO extends Bundle {
 class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = false) extends MultiIOModule {
   val io = IO(new ACoreChipIO)
   val debug_io = if (debug) Some(IO(new DebugIO)) else None
+  //=========================================== Submodules =============================================
+
+  val jtag_config = jtagConfig(
+    irLength = 8,
+    idcode = idcodeConfig(1, 1, 1),
+    registers=Seq(
+      registerConfig("b00000001", 0, progmem_depth_bits, chainType.UpdateChain), 	// programming_iface.addr 
+      registerConfig("b00000010", 0, 8, chainType.UpdateChain), 			// programming_iface.data 
+      registerConfig("b00000011", 0, 1, chainType.UpdateChain),				// prog_write_en 
+        ),
+      debug = debug
+  )
+
+  val jtag = Module(new JTAG(config=jtag_config)) 
 
   //=========================================== Submodules =============================================
   val core = Module(new a_core_base_chisel(progmem_depth_bits=16, debug=debug, enable_rvfi=false))
-  core.io.programming_iface <> io.programming_iface
-  core.io.prog_write_en := io.prog_write_en
   core.io.core_en := io.core_en
 
+
   // TODO: the start address should probably be provided using mem_map instead
+  val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
   val gpio = Module(new GPIO(XLEN=XLEN))
 
@@ -71,6 +94,15 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   bus_decoder(core.bus_io, mem_map) // connect memory peripheral device select lines
   core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
+  progmem.io.programming_iface.addr := jtag.tdrio.out(1)
+  progmem.io.programming_iface.data := jtag.tdrio.out(2)
+  progmem.io.prog_write_en := jtag.tdrio.out(3)
+
+  //progmem
+  core.io.progmem_data := progmem.io.mem_data_out
+  progmem.io.mem_data_addr := core.io.progmem_addr
+
+
   //================================= Connections to external world =================================== 
 
   io.gpio := gpio.io.out
@@ -79,6 +111,17 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   if (debug) {
     debug_io.get.instruction_text := core.debug_io.get.instruction_text
   }
+
+  //jtag
+  jtag.io.tapRST 	<> io.tapRST
+  jtag.io.TCK		<> io.TCK
+  jtag.io.TMS		<> io.TMS
+  jtag.io.TDI		<> io.TDI
+  jtag.io.TDO		<> io.TDO
+
+  //TODO: Figure out what is not connected
+  jtag.tdrio.in 		:= DontCare
+  jtag.debug.get.idcode.get 	:= DontCare
 
 }
 

@@ -23,7 +23,7 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_en = Input(Bool())
 
   // GPIO
-  val gpo = Output(UInt(8.W))
+  val gpo = Output(UInt(10.W))
   val gpi = Input(UInt(8.W))
 
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
@@ -47,21 +47,21 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
 
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
-  val gpo = Module(new GPO(XLEN=XLEN, location="h4000_0000", bits=10))
-  val gpi = Module(new GPI(XLEN=XLEN, location="h6000_0000"))
+  val gpo = Module(new GPO(XLEN=XLEN, begin="h4000_0000", bits=10))
+  val gpi = Module(new GPI(XLEN=XLEN, begin="h6000_0000"))
 
   //================================== Connections between modules ==================================== 
   // make bulk connections first
   ram.bus_io.bulk <> core.bus_io
   gpo.bus_io.bulk <> core.bus_io
   gpi.bus_io.bulk <> core.bus_io
-  gpi.io.in := 4.U // just some default value
+  gpi.io.in := 2.U // just some default value
 
   // map from bus device objects to their corresponding address range definitions
   val mem_map = Map (
     ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
-    gpo  -> MemoryRange(begin="h4000_0000", end="h4000_0000", mode=MemoryMode.RW),
-    gpi  -> MemoryRange(begin="h6000_0000", end="h6000_0000", mode=MemoryMode.R),
+    gpo  -> MemoryRange(begin=gpo.begin, end=gpo.end, mode=MemoryMode.RW),
+    gpi  -> MemoryRange(begin=gpi.begin, end=gpi.end, mode=MemoryMode.R),
   )
 
   // sanity check

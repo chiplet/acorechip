@@ -23,7 +23,7 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_en = Input(Bool())
 
   // GPIO
-  val gpo = Output(UInt(20.W))
+  val gpo = Output(UInt(24.W))
 
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
@@ -46,7 +46,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
 
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
-  val gpo = Module( GPO(XLEN=XLEN, begin="h4000_0000", bits=20))
+  val gpo = Module( GPO(XLEN=XLEN, begin="h4000_0000", bits=24))
   val gpi = Module( GPI(XLEN=XLEN, begin="h6000_0000", bits=8))
 
   //================================== Connections between modules ==================================== 

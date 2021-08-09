@@ -32,7 +32,7 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_en = Input(Bool())
 
   // GPIO
-  val gpo = Output(UInt(24.W))
+  val gpo = Output(UInt(20.W))
 
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }

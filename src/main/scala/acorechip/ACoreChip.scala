@@ -32,7 +32,8 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_en = Input(Bool())
 
   // GPIO
-  val gpo = Output(UInt(20.W))
+  val gpo = Output(UInt(24.W))
+  val gpo1 = Output(UInt(8.W))
 
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
@@ -69,20 +70,23 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
   val gpo = Module( GPO(XLEN=XLEN, begin="h4000_0000", bits=24))
-  val gpi = Module( GPI(XLEN=XLEN, begin="h6000_0000", bits=8))
+  val gpo1 = Module( GPO(XLEN=XLEN, begin="h5000_0000", bits=8))
+  val gpi = Module( GPI(XLEN=XLEN, begin="h6000_0000", bits=24))
 
   //================================== Connections between modules ==================================== 
   // make bulk connections first
   ram.bus_io.bulk <> core.bus_io
   gpo.bus_io.bulk <> core.bus_io
+  gpo1.bus_io.bulk <> core.bus_io
   gpi.bus_io.bulk <> core.bus_io
-  gpi.io.in := 2.U // just some default value
+  gpi.io.in := gpo.io.out // just some default value
 
   // map from bus device objects to their corresponding address range definitions
   val mem_map = Map (
     ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
     gpo  -> MemoryRange(begin=gpo.begin, end=gpo.end, mode=MemoryMode.RW),
-    gpi  -> MemoryRange(begin=gpi.begin, end=gpi.end, mode=MemoryMode.R),
+    gpo1  -> MemoryRange(begin=gpo1.begin, end=gpo1.end, mode=MemoryMode.RW),
+    gpi  -> MemoryRange(begin=gpi.begin, end=gpi.end, mode=MemoryMode.RW),
   )
 
   // sanity check
@@ -109,6 +113,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   //================================= Connections to external world =================================== 
 
   io.gpo := gpo.io.out
+  io.gpo1 := gpo1.io.out
 
   io.core_fault := core.io.core_fault
   if (debug) {

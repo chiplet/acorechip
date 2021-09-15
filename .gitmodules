@@ -1,15 +1,15 @@
 [submodule "RAM"]
 	path = RAM
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/RAM.git
-[submodule "GPIO"]
-	path = GPIO
-	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/GPIO.git
 [submodule "JTAG"]
 	path = JTAG
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/JTAG.git
 [submodule "ACoreBase"]
 	path = ACoreBase
 	url = git@gitlab.com:a-core/a-core_chisel/ACoreBase.git
+[submodule "GPIO"]
+	path = GPIO
+	url = git@gitlab.com:a-core/a-core_chisel/GPIO.git
 [submodule "ProgMem"]
 	path = ProgMem
-	url = https://gitlab.com/a-core/a-core_chisel/ProgMem
+	url = git@gitlab.com:a-core/a-core_chisel/ProgMem.git

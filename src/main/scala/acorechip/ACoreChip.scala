@@ -8,7 +8,7 @@ import chisel3.util._
 import chisel3.experimental._
 import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
-import a_core_base_chisel._
+import acorebase._
 import bus._
 import progmem._
 import ram._
@@ -38,7 +38,7 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
 
-// TODO: Should this reuse a_core_base_chisel DebugIO instead?
+// TODO: Should this reuse ACoreBase DebugIO instead?
 class DebugIO extends Bundle {
   val instruction_text = Output(Bits(48.W))
 }
@@ -63,7 +63,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   val jtag = Module(new JTAG(config=jtag_config)) 
 
   //=========================================== Submodules =============================================
-  val core = Module(new a_core_base_chisel(debug=debug, enable_rvfi=false))
+  val core = Module(new ACoreBase(debug=debug, enable_rvfi=false))
   core.io.core_en := io.core_en
 
   val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))

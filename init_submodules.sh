@@ -27,7 +27,7 @@ git submodule update --init
 # a_core_base_chisel must be first as it also builds a_core_common
 SUBMODULES="\
     ACoreBase \
-    PROGMEM \
+    ProgMem \
     RAM \
     GPIO \
     JTAG \

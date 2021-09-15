@@ -1,6 +1,3 @@
-[submodule "JTAG"]
-	path = JTAG
-	url = git@gitlab.com:a-core/a-core_chisel/JTAG.git
 [submodule "ACoreBase"]
 	path = ACoreBase
 	url = git@gitlab.com:a-core/a-core_chisel/ACoreBase.git

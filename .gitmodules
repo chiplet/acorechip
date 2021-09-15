@@ -10,3 +10,6 @@
 [submodule "RAM"]
 	path = RAM
 	url = git@gitlab.com:a-core/a-core_chisel/RAM.git
+[submodule "JTAG"]
+	path = JTAG
+	url = git@gitlab.com:a-core/a-core_chisel/JTAG.git

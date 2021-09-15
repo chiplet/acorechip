@@ -1,6 +1,3 @@
-[submodule "RAM"]
-	path = RAM
-	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/RAM.git
 [submodule "JTAG"]
 	path = JTAG
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/JTAG.git
@@ -13,3 +10,6 @@
 [submodule "ProgMem"]
 	path = ProgMem
 	url = git@gitlab.com:a-core/a-core_chisel/ProgMem.git
+[submodule "RAM"]
+	path = RAM
+	url = git@gitlab.com:a-core/a-core_chisel/RAM.git

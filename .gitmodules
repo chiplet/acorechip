@@ -14,3 +14,6 @@
 	path = PROGMEM
 	url = git@bubba.ecdl.hut.fi:a-core/a-core_chisel/progmem.git
 
+[submodule "ACoreBase"]
+	path = ACoreBase
+	url = git@gitlab.com:a-core/a-core_chisel/ACoreBase.git

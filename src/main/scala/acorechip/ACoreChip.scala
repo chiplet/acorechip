@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Chisel module ACoreChip
 // Inititally written by Verneri Hirvonen (verneri.hirvonen@aalto.fi), 2021-05-27
 

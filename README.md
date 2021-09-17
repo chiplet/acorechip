@@ -1,19 +1,22 @@
 # ACoreChip
 `ACoreChip` is an SoC implementation that consists of the `ACoreBase` RV32IM processor core,
-program and random access memories and any other desired memory mapped peripherals.
+program and random access memories and any other desired memory mapped peripherals. The high-level
+architecture is shown below:
 
 ![ACoreChip architecture diagram](diagrams/ACoreChip.svg)
 
-Notable features:
+## Notable features (or lack thereof):
 * RISC-V Instruction Set Architecture (RV32IM)
+* Harvard architecture
+* No pipelining
 * ISA extensions can be toggled on/off in configuration
 * Memory mapped IO and peripherals with an automatically generated bus interconnect
 * Generates a verilog descripion of the design
 
 ## Memory Bus Generation
 The bus interconnect for memory mapped peripherals is generated automatically from a
-map data structure which maps individual Chisel modules to the corresponding memory
-ranges. These can be any arbitrary Chisel modules as long as they follow the bus interface
+`Map` data structure which maps individual Chisel modules to their corresponding memory
+ranges. These can be any arbitrary Chisel modules as long as they conform to the bus interface
 documented [here](./src/main/scala/bus/README.md).
 
 ## Quickstart

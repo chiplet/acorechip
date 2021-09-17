@@ -5,6 +5,9 @@ architecture is shown below:
 
 ![ACoreChip architecture diagram](diagrams/ACoreChip.svg)
 
+* System bus and memory mapped modules are shown in blue
+* Traditional Chisel modules are shown in orange
+
 ## Notable features (or lack thereof):
 * RISC-V Instruction Set Architecture (RV32IM)
 * Harvard architecture

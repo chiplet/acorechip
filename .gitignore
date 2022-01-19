@@ -1,1 +1,6 @@
 *.swp
+project/
+.bloop/
+.metals/
+target/
+.vscode/

@@ -57,7 +57,7 @@ SCALAPATH= ${SCALAPATH}
 #DEPDIR :=.depdir
 #\$(shell mkdir -p \$(DEPDIR) >/dev/null)
 \$(shell mkdir -p \$(VERILOGPATH) >/dev/null)
-MODULES= ${MODULES}
+MODULES=${MODULES}
 PACKAGE=${PACKAGE}
 
 TARGETS = \$(foreach name,\$(MODULES), \$(VERILOGPATH)/\$(name).v)
@@ -69,7 +69,7 @@ SBT=sbt -J-Xmx16G -J-Xss8M
 # Default parameters
 isa_string ?= rv32i
 progmem_depth_bits ?= 16
-debug ?= true
+debug ?= false
 
 MAINPARAMS = -isa_string \$(isa_string) \\
 			-progmem_depth_bits \$(progmem_depth_bits) \\

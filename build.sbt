@@ -61,11 +61,13 @@ resolvers += "Sonatype Releases" at "https://oss.sonatype.org/content/repositori
 // Provide a managed dependency on X if -DXVersion="" is supplied on the command line.
 // [TODO] is simpler clearer?
 val defaultVersions = Map(
-  "chisel3" -> "3.4.0",
+  "chisel3" -> "3.4.2",
   "chisel-iotesters" -> "1.5.1",
   "dsptools" -> "1.4.1",
   "chiseltest" -> "0.3.2"
   )
+
+addCompilerPlugin("edu.berkeley.cs" % "chisel3-plugin" % defaultVersions("chisel3") cross CrossVersion.full)
 
 libraryDependencies ++= (Seq("chisel3","chisel-iotesters","dsptools","chiseltest").map {
   dep: String => "edu.berkeley.cs" %% dep % sys.props.getOrElse(dep + "Version", defaultVersions(dep)) })

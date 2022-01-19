@@ -8,6 +8,7 @@ package acorechip
 import chisel3._
 import chisel3.util._
 import chisel3.experimental._
+import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
 import dsptools.{DspTester, DspTesterOptionsManager, DspTesterOptions}
 import a_core_common._
 import acorebase._
@@ -16,6 +17,7 @@ import progmem._
 import ram._
 import gpio._
 import jtag._
+import jtag.config._
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
@@ -31,11 +33,9 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val TDO = Output(new Tristate())
 
   val core_fault = Output(Bool())
-  val core_en = Input(Bool())
 
   // GPIO
-  val gpo = Output(UInt(24.W))
-  val gpo1 = Output(UInt(8.W))
+  val gpo = Output(UInt(2.W))
 
   override def cloneType = (new ACoreChipIO(progmem_depth_bits=progmem_depth_bits)).asInstanceOf[this.type]
 }
@@ -46,49 +46,38 @@ class DebugIO extends Bundle {
 }
 
 /** Module definition for ACoreChip */
-class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = false) extends MultiIOModule {
+class ACoreChip(
+  XLEN: Int = 32,
+  progmem_depth_bits: Int = 16,
+  debug: Boolean = false,
+  jtag_config: JtagConfig
+) extends MultiIOModule {
+
   val io = IO(new ACoreChipIO)
   val debug_io = if (debug) Some(IO(new DebugIO)) else None
+
   //=========================================== Submodules =============================================
-
-  val jtag_config = jtagConfig(
-    irLength = 8,
-    idcode = idcodeConfig(1, 1, 1),
-    registers=Seq(
-      registerConfig("b00000001", 0, progmem_depth_bits, chainType.UpdateChain), 	// programming_iface.addr 
-      registerConfig("b00000010", 0, 8, chainType.UpdateChain), 			// programming_iface.data 
-      registerConfig("b00000011", 0, 1, chainType.UpdateChain),				// prog_write_en 
-        ),
-      debug = debug
-  )
-
+  
   val jtag = Module(new JTAG(config=jtag_config)) 
-
-  //=========================================== Submodules =============================================
   val core = Module(new ACoreBase(debug=debug, enable_rvfi=false))
-  core.io.core_en := io.core_en
 
   val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
   // TODO: the start address should probably be provided using mem_map instead
   val ram = Module(new RAM(XLEN=XLEN, ram_start="h2000_0000", ram_depth=14))
-  val gpo = Module( GPO(XLEN=XLEN, begin="h4000_0000", bits=24))
-  val gpo1 = Module( GPO(XLEN=XLEN, begin="h5000_0000", bits=8))
-  val gpi = Module( GPI(XLEN=XLEN, begin="h6000_0000", bits=24))
+  val gpo = Module( GPO(XLEN=XLEN, begin="h4000_0000", bits=2))
+  // val gpi = Module( GPI(XLEN=XLEN, begin="h6000_0000", bits=2))
 
   //================================== Connections between modules ==================================== 
   // make bulk connections first
   ram.bus_io.bulk <> core.bus_io
   gpo.bus_io.bulk <> core.bus_io
-  gpo1.bus_io.bulk <> core.bus_io
-  gpi.bus_io.bulk <> core.bus_io
-  gpi.io.in := gpo.io.out // just some default value
+  // gpi.bus_io.bulk <> core.bus_io
 
   // map from bus device objects to their corresponding address range definitions
   val mem_map = Map (
     ram   -> MemoryRange(begin="h2000_0000", depth=progmem_depth_bits, mode=MemoryMode.RW),
     gpo  -> MemoryRange(begin=gpo.begin, end=gpo.end, mode=MemoryMode.RW),
-    gpo1  -> MemoryRange(begin=gpo1.begin, end=gpo1.end, mode=MemoryMode.RW),
-    gpi  -> MemoryRange(begin=gpi.begin, end=gpi.end, mode=MemoryMode.RW),
+    // gpi  -> MemoryRange(begin=gpi.begin, end=gpi.end, mode=MemoryMode.RW),
   )
 
   // sanity check
@@ -103,9 +92,23 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   bus_decoder(core.bus_io, mem_map) // connect memory peripheral device select lines
   core.bus_io.rdata := bus_read_mux(core.bus_io, mem_map)
 
-  progmem.io.programming_iface.addr := jtag.tdrio.out(1)
-  progmem.io.programming_iface.data := jtag.tdrio.out(2)
-  progmem.io.prog_write_en := jtag.tdrio.out(3)
+  
+  // TODO: move to a_core_common
+  def synchronize(s: UInt) = {
+    val first = RegNext(s)
+    RegNext(first)
+  }
+  // Double-flop synchronizers or clock domain crossing
+  // Using the suffix `_cdc_reg` as a search term for timing constraints
+  val prog_addr_cdc_reg = synchronize(jtag.tdrio.out(1)) 
+  val prog_data_cdc_reg = synchronize(jtag.tdrio.out(2)) 
+  val prog_write_en_cdc_reg = synchronize(jtag.tdrio.out(3)) 
+  val core_en_cdc_reg = synchronize(jtag.tdrio.out(4)) 
+  println(prog_addr_cdc_reg)
+  progmem.io.programming_iface.addr := prog_addr_cdc_reg
+  progmem.io.programming_iface.data := prog_data_cdc_reg
+  progmem.io.prog_write_en := prog_write_en_cdc_reg
+  core.io.core_en := core_en_cdc_reg
 
   //progmem
   core.io.progmem_data := progmem.io.mem_data_out
@@ -115,7 +118,7 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   //================================= Connections to external world =================================== 
 
   io.gpo := gpo.io.out
-  io.gpo1 := gpo1.io.out
+  // gpi.io.in := gpo.io.out  // loop GPO output back via GPI
 
   io.core_fault := core.io.core_fault
   if (debug) {
@@ -130,9 +133,9 @@ class ACoreChip(XLEN: Int = 32, progmem_depth_bits: Int = 16, debug: Boolean = f
   jtag.io.TDO		<> io.TDO
 
   //TODO: Figure out what is not connected
-  jtag.tdrio.in 		:= DontCare
-  if (debug) {
-    jtag.debug.get.idcode.get 	:= DontCare
+  jtag.tdrio.in := DontCare
+  if (jtag_config.debug.getOrElse(false)) {
+    jtag.debug.get.idcode.get := DontCare
   }
 }
 
@@ -150,11 +153,26 @@ object ACoreChip extends App with OptionParser {
   }
   println(ACoreOptions)
 
-  chisel3.Driver.execute(arguments.toArray, () => new ACoreChip(
-    XLEN=ACoreOptions.xlen,
-    progmem_depth_bits=options("progmem_depth_bits").toInt,
-    debug=options("debug").toBoolean,
-  ))
+  // Parse JTAG configuration from a YAML file
+  val config_file = options("config_file")
+  var jtag_config: Option[JtagConfig] = None
+  JtagConfig.loadFromFile(config_file) match {
+    case Left(config) => jtag_config = Some(config)
+    case Right(err) => {
+      System.err.println(s"\nCould not load JTAG configuration from file:\n${err.msg}")
+      System.err.println("Run your JTAG configuration YAML through jtag-config-lint for more comprehensive checks!")
+      System.err.println("TODO: link to jtag-config-lint repository")
+      System.exit(-1)
+    }
+  }
+
+  val annos = Seq(ChiselGeneratorAnnotation(() => new ACoreChip(
+      XLEN=ACoreOptions.xlen,
+      progmem_depth_bits=options("progmem_depth_bits").toInt,
+      jtag_config=jtag_config.get,
+      debug=options("debug").toBoolean,
+  )))
+  (new ChiselStage).execute(arguments.toArray, annos)
 }
 
 /** Module-specific command-line option parser */
@@ -163,6 +181,7 @@ trait OptionParser {
   val available_opts: List[String] = List(
       "-isa_string",
       "-progmem_depth_bits",
+      "-config_file",
       "-debug",
   )
 
@@ -170,6 +189,7 @@ trait OptionParser {
   val default_opts : Map[String, String] = Map(
     "isa_string"->"rv32i",
     "progmem_depth_bits"->"16",
+    "config_file"->"jtag-config.yml",
     "debug"->"false",
   )
 
@@ -187,6 +207,7 @@ trait OptionParser {
       |     -debug              [Boolean] : Generate debug nets. Default "false"
       |     -isa_string         [String]  : RISC-V ISA string. Default "rv32i"
       |     -progmem_depth_bits [Int]     : Program memory address bus depth in bits. Default "16"
+      |     -config_file        [String]  : Generator YAML configuration file name. Default "jtag-config.yml".
       |     -h                            : Show this help message.
       """.stripMargin
 

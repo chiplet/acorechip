@@ -66,3 +66,20 @@ See init_submodules.sh for reference. Make it recursive if needed.
 at the top level ONLY if ALL the entire hierarchy of submodules from bottom
 module to top are git-added, git-committed and git-pushed.
 This is how submodules normally operate.
+
+## Linting and Formatting
+This project uses `scalafmt` for formatting code. Using a formatter ensures that the entire code base looks clean and coherent. Use it, so that other people reading your code have less headaches.
+
+`scalafmt` is used as the integrated formatter in Metals, which is the Scala-extension for IDE's like VS Code and IntelliJ. When using one of these tools, formatting your code happens by pressing one button. In VS Code with Metals, a file can be formatted with the command `Format document`.
+
+Formatting can also be run from the command line, as long as `sbt-scalafmt`-plugin is included in the project in `/project/plugins.sbt`. In this way, the formatting can be run with sbt tasks. The different task keys can be found in https://scalameta.org/scalafmt/docs/installation.html#task-keys. For example, formatting all files in the project is accomplished by running `sbt scalafmtAll`.
+
+Convenience methods are provided as recipes in the `Makefile`. After running `./configure`, a signle file can be formatted with the command `make format_file file_path=path/to/file.scala`. Alternatively, it is possible to format all files in the project with `make format_all`.
+
+The rules for formatting are written in `.scalafmt.conf`. The rules are not perfect: if you have suggestions about adding new rules or editing the existing ones, feel free to suggest. Only a subset of the rules are in use at the moment: more rules can be found at https://scalameta.org/scalafmt/docs/configuration.html
+
+Sometimes, it can be desirable to bypass the formatter. The tool can sometimes do a bad job, or some special cases can be formatted more beautifully by hand. If you feel this is the case, you can escape the formatting tool by using decorators like this:
+```
+// format: off
+your-code-here
+// format: on

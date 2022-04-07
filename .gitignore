@@ -1,5 +1,6 @@
 *.swp
-project/
+project/*
+!project/plugins.sbt
 .bloop/
 .metals/
 target/

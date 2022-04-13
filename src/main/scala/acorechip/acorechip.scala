@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Chisel module ACoreChip
+// Inititally written by Verneri Hirvonen (verneri.hirvonen@aalto.fi), 2021-05-27
+
+package acorechip
+
+import chisel3._
+import chisel3.util._
+import chisel3.experimental._
+import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
+import a_core_common._
+import acorebase._
+import progmem._
+import amba.axi4l._
+import amba.common._
+import jtag._
+import jtag.config._
+
+/** IO definitions for ACoreChip */
+class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
+  // Jtag IOs
+  val tapRST = Input(Bool())
+  val TCK = Input(Bool())
+  val TMS = Input(Bool())
+  val TDI = Input(Bool())
+  val TDO = Output(new Tristate())
+
+  // Core error flag
+  val core_fault = Output(Bool())
+
+  // Memory mapped IO
+  val gpi = Input(UInt(8.W))
+  val gpo = Output(UInt(8.W))
+}
+
+// TODO: Should this reuse ACoreBase DebugIO instead?
+class DebugIO extends Bundle {
+  val instruction_text = Output(Bits(48.W))
+}
+
+/** Module definition for ACoreChip */
+class ACoreChip(
+  XLEN: Int = 32,
+  progmem_depth_bits: Int = 16,
+  debug: Boolean = false,
+  jtag_config: JtagConfig
+) extends Module {
+
+  val io = IO(new ACoreChipIO)
+  val debug_io = if (debug) Some(IO(new DebugIO)) else None
+
+  //=========================================== Submodules =============================================
+  
+  val jtag = Module(new JTAG(config=jtag_config)) 
+  val core = Module(new ACoreBase(debug=debug, enable_rvfi=false))
+
+  val aclk = clock
+  val aresetn = !(reset.asBool)
+
+  val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
+  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, 1 << 14))
+
+  val memory_map = Map[MemoryRange, AXI4LSlave] (
+    MemoryRange(begin="h2000_0000", depth=14, mode=MemoryMode.RW) -> ram,
+  )
+  println(memory_map)
+  
+  // FIXME: Disallow overlapping memory ranges in memory map
+
+  val axi4l_mm_demux = Module(new AXI4LMMDemux(addr_width=32, data_width=32, memory_map))
+  axi4l_mm_demux.clk_rst.ACLK := aclk
+  axi4l_mm_demux.clk_rst.ARESETn := aresetn
+
+  // TODO: turn into a function somewhere
+  core.lsu_io <> axi4l_mm_demux.slave_port
+  for ((module,i) <- memory_map.values.zipWithIndex) {
+    axi4l_mm_demux.master_ports(i) <> module.slave_port
+    module.clk_rst.ACLK := aclk
+    module.clk_rst.ARESETn := aresetn
+  }
+
+  //================================== Connections between modules ==================================== 
+
+  // TODO: move to a_core_common
+  def synchronize(s: UInt) = {
+    val first = RegNext(s)
+    RegNext(first)
+  }
+  // Double-flop synchronizers or clock domain crossing
+  // The suffix `_cdc_reg` can be used as a search term for timing constraints
+  val prog_addr_cdc_reg = synchronize(jtag.tdrio.out(1)) 
+  val prog_data_cdc_reg = synchronize(jtag.tdrio.out(2)) 
+  val prog_write_en_cdc_reg = synchronize(jtag.tdrio.out(3)) 
+  val core_en_cdc_reg = synchronize(jtag.tdrio.out(4)) 
+  println(prog_addr_cdc_reg)
+  progmem.io.programming_iface.addr := prog_addr_cdc_reg
+  progmem.io.programming_iface.data := prog_data_cdc_reg
+  progmem.io.prog_write_en := prog_write_en_cdc_reg
+  core.io.core_en := core_en_cdc_reg
+
+  //progmem
+  core.io.progmem_data := progmem.io.mem_data_out
+  progmem.io.mem_data_addr := core.io.progmem_addr
+
+
+  //================================= Connections to external world =================================== 
+
+  // FIXME: Implement AXI4-Lite based memory mapped GPIO
+  io.gpo := DontCare
+
+  io.core_fault := core.io.core_fault
+  if (debug) {
+    debug_io.get.instruction_text := core.debug_io.get.instruction_text
+  }
+
+  //jtag
+  jtag.io.tapRST 	<> io.tapRST
+  jtag.io.TCK		<> io.TCK
+  jtag.io.TMS		<> io.TMS
+  jtag.io.TDI		<> io.TDI
+  jtag.io.TDO		<> io.TDO
+
+  //TODO: Figure out what is not connected
+  jtag.tdrio.in := DontCare
+  if (jtag_config.debug.getOrElse(false)) {
+    jtag.debug.get.idcode.get := DontCare
+  }
+}
+
+/** This gives you verilog */
+object ACoreChip extends App with a_core_common.OptionParser {
+  // Parse command-line arguments
+  val default_opts : Map[String, String] = Map(
+    "-isa_string"         ->  "rv32i",
+    "-progmem_depth_bits" ->  "16",
+    "-config_file"        ->  "jtag-config.yml",
+    "-debug"              ->  "false",
+  )
+  val help = Seq(
+    ("-debug",              "Boolean",  "Generate debug nets. Default \"false\""),
+    ("-isa_string",         "String",   "RISC-V ISA string. Default \"rv32i\""),
+    ("-progmem_depth_bits", "Int",      "Program memory address bus depth in bits. Default \"16\""),
+    ("-config_file",        "String",   "Generator YAML configuration file name. Default \"jtag-config.yml\".")
+  )
+  val (options, arguments) = getopts(default_opts, args.toList, help)
+  printopts(options, arguments)
+
+  // parse options isa_string from isa string and update ACoreOptions state
+  val isa_string = options("-isa_string")
+  if (!ACoreOptions.from(isa_string)) {
+    println("Error: Could not parse A-Core options from \"-isa_string "+isa_string+"\"")
+    sys.exit(-1)
+  }
+  println(ACoreOptions)
+
+  // Parse JTAG configuration from a YAML file
+  val config_file = options("-config_file")
+  var jtag_config: Option[JtagConfig] = None
+  JtagConfig.loadFromFile(config_file) match {
+    case Left(config) => jtag_config = Some(config)
+    case Right(err) => {
+      System.err.println(s"\nCould not load JTAG configuration from file:\n${err.msg}")
+      System.err.println("Run your JTAG configuration YAML through jtag-config-lint for more comprehensive checks!")
+      System.err.println("TODO: link to jtag-config-lint repository")
+      System.exit(-1)
+    }
+  }
+
+  val annos = Seq(ChiselGeneratorAnnotation(() => new ACoreChip(
+      XLEN=ACoreOptions.xlen,
+      progmem_depth_bits=options("-progmem_depth_bits").toInt,
+      jtag_config=jtag_config.get,
+      debug=options("-debug").toBoolean,
+  )))
+  (new ChiselStage).execute(arguments.toArray, annos)
+}
+

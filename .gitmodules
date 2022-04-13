@@ -13,3 +13,6 @@
 [submodule "JTAG"]
 	path = JTAG
 	url = git@gitlab.com:a-core/a-core_chisel/JTAG.git
+[submodule "amba"]
+	path = amba
+	url = git@gitlab.com:a-core/a-core_chisel/amba.git

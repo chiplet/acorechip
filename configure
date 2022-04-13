@@ -4,7 +4,7 @@
 # The purpose is to control the compilation and testing
 # in parametrized manner from this single file
 # Created by Marko Kosunen on 24.03.2015
-# Last modification by Verneri Hirvonen, verneri.hirvonen@aalto.fi, 29.04.2021 11:15
+# Last modification by Marko Kosunen, marko.kosunen@aalto.fi, 11.12.2018 20:27
 #############################################################################
 ##Function to display help with -h argument and to control 
 ##The configuration from the commnad line
@@ -36,7 +36,8 @@ done
 #$FIRRTL #Sets up THESDKHOME from gloabl setup file
 #. ../../TheSDK.config
 ROOTPATH=`pwd`
-VERILOGPATH=${ROOTPATH}/verilog
+VERILOGDIR=verilog
+VERILOGPATH=${ROOTPATH}/${VERILOGDIR}
 SCALAPATH=${ROOTPATH}/src/main/scala
 FIRRTL_JAR="$ROOTPATH/rocket-chip/firrtl/utils/bin/firrtl.jar"
 
@@ -48,22 +49,23 @@ PACKAGE="acorechip"
 CURRENTFILE="${ROOTPATH}/Makefile"
 echo "Creating ${CURRENTFILE} for modules:"
 for i in ${MODULES}; do
-    echo $i
+    echo "- $i"
 done
 cat <<EOF > ${CURRENTFILE}
 #Directories
-VERILOGPATH= ${VERILOGPATH}
-SCALAPATH= ${SCALAPATH}
+VERILOGDIR = ${VERILOGDIR}
+VERILOGPATH = ${VERILOGPATH}
+SCALAPATH = ${SCALAPATH}
 #DEPDIR :=.depdir
 #\$(shell mkdir -p \$(DEPDIR) >/dev/null)
 \$(shell mkdir -p \$(VERILOGPATH) >/dev/null)
-MODULES=${MODULES}
+MODULES= ${MODULES}
 PACKAGE=${PACKAGE}
 
 TARGETS = \$(foreach name,\$(MODULES), \$(VERILOGPATH)/\$(name).v)
 TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 
-#Commands
+# Commands
 SBT=sbt -J-Xmx16G -J-Xss8M
 
 # Default parameters
@@ -93,32 +95,40 @@ all: \$(TARGETS)
 
 test: \$(TEST_TARGETS)
 
-
-#Recipes for individual modules
+# Recipes for individual modules
 `for i in ${MODULES}; do
     echo -e "$i: \\$(VERILOGPATH)/$i.v"
 done`
 
-#Test recipes for in
 `for i in ${MODULES}; do
-	echo ".PHONY: test_$i"
-    echo "test_$i:"
-    echo -e "\t\\$(SBT) 'runMain ${PACKAGE}.UnitTestDriver'"
+	echo ".PHONY: ${VERILOGDIR}/${i}Formal.v"
+    echo "${VERILOGDIR}/${i}Formal.v: src/main/resources/${i}Formal.v"
+    echo -e "\t\\$(SBT) 'runMain \\$(PACKAGE).${i} -formal true -td ${VERILOGDIR}'"
+done`
+
+`for i in ${MODULES}; do
+    echo "bmc_$i: ${VERILOGDIR}/${i}Formal.v"
+    echo -e "\tsby -f formal/$i.sby bmc"
+done`
+
+`for i in ${MODULES}; do
+    echo "cover_$i: ${VERILOGDIR}/${i}Formal.v"
+    echo -e "\tsby -f formal/$i.sby cover"
+done`
+
+`for i in ${MODULES}; do
+    echo "prove_$i: ${VERILOGDIR}/${i}Formal.v"
+    echo -e "\tsby -f formal/$i.sby prove"
 done`
 
 
-#Template for conditional makes
-#Figure out the naming conventions later. Package is lowercase, class equals main method
-#Does not track dependencies from scala source
-\$(VERILOGPATH)/%.v : %.scala  
-	\$(eval package:=\$(basename \$(notdir \$@)))
+# Template for conditional makes
+# Figure out the naming conventions later. Package is lowercase, class equals main method
+# Does not track dependencies from scala source
+\$(VERILOGDIR)/%.v : %.scala  
 	\$(eval class:=\$(basename \$(notdir \$@)))
-	\$(eval testbenchfile:=\$(dir \$<)tb_\$(notdir \$<))
 	\$(SBT) 'runMain \$(PACKAGE).\$(class) \$(MAINPARAMS) -td \$(VERILOGPATH)' 
-	@#Test if testbech generator exists and compile it
-	@if [ -f \$(testbenchfile) ]; then \\
-		\$(SBT) 'runMain \$(package).tb_\$(class) -td \$(VERILOGPATH)'; \\
-	fi
+
 clean:
 	rm -f \$(VERILOGPATH)/*.v
 	rm -f \$(VERILOGPATH)/*.anno
@@ -129,10 +139,9 @@ clean:
 MMOD ?=
 memmap:
 	cp \$(VERILOGPATH)/\$(MMOD).v  \$(VERILOGPATH)/\$(MMOD)_unmapped.orig.v
-	\$(SBT) 'runMain \$(PACKAGE).\$(MMOD) \$(MAINPARAMS) -td \$(VERILOGPATH) --infer-rw \$(MMOD) --repl-seq-mem -c:\$(MMOD):-o:\$(VERILOGPATH)/\$(MMOD).conf'
+	\$(SBT) 'runMain \$(MMOD).\$(MMOD) -td \$(VERILOGPATH) --infer-rw \$(MMOD) --repl-seq-mem -c:\$(MMOD):-o:\$(VERILOGPATH)/\$(MMOD).conf'
 
-
-#Generate cleanup recipes for individual modules
+# Generate cleanup recipes for individual modules
 `for i in ${MODULES}; do
 	echo .PHONY: clean_$i
 	echo clean_$i: 
@@ -153,7 +162,6 @@ help:
 
 doc:
 	sbt doc
-
 EOF
 ##################Hereafter some files you should not need to modify ################################
 

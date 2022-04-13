@@ -25,12 +25,12 @@ git submodule update --init
 
 # Recursively init submodules
 # a_core_base_chisel must be first as it also builds a_core_common
+# FIXME: Port GPIO to AXI4-Lite and add it here
 SUBMODULES="\
     ACoreBase \
     ProgMem \
-    RAM \
-    GPIO \
     JTAG \
+    amba \
     "
 for module in $SUBMODULES; do
     cd ${DIR}/${module}

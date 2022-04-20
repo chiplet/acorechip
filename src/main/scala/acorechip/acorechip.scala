@@ -36,7 +36,7 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
 
 // TODO: Should this reuse ACoreBase DebugIO instead?
 class DebugIO extends Bundle {
-  val instruction_text = Output(Bits(48.W))
+  val instruction_text = Output(Bits(100.W))
 }
 
 /** Module definition for ACoreChip */

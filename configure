@@ -83,6 +83,11 @@ TOUCH=touch -r
 done`
 .PHONY: all test help doc clean format \$(MODULES)
 
+
+all: \$(TARGETS)
+
+test: \$(TEST_TARGETS)
+
 # Formats the file given in file_path
 format_file: 
 	\$(SBT) 'scalafmtOnly \$(file_path)'
@@ -90,10 +95,6 @@ format_file:
 # Formats everything under ${SCALAPATH}
 format_all:
 	\$(SBT) 'scalafmtAll'
-
-all: \$(TARGETS)
-
-test: \$(TEST_TARGETS)
 
 # Recipes for individual modules
 `for i in ${MODULES}; do
@@ -125,7 +126,7 @@ done`
 # Template for conditional makes
 # Figure out the naming conventions later. Package is lowercase, class equals main method
 # Does not track dependencies from scala source
-\$(VERILOGDIR)/%.v : %.scala  
+\$(VERILOGPATH)/%.v:  
 	\$(eval class:=\$(basename \$(notdir \$@)))
 	\$(SBT) 'runMain \$(PACKAGE).\$(class) \$(MAINPARAMS) -td \$(VERILOGPATH)' 
 

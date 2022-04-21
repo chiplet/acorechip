@@ -1,18 +1,18 @@
 [submodule "ACoreBase"]
 	path = ACoreBase
-	url = git@gitlab.com:a-core/a-core_chisel/ACoreBase.git
+	url = ../ACoreBase.git
 [submodule "GPIO"]
 	path = GPIO
-	url = git@gitlab.com:a-core/a-core_chisel/GPIO.git
+	url = ../GPIO.git
 [submodule "ProgMem"]
 	path = ProgMem
-	url = git@gitlab.com:a-core/a-core_chisel/ProgMem.git
+	url = ../ProgMem.git
 [submodule "RAM"]
 	path = RAM
-	url = git@gitlab.com:a-core/a-core_chisel/RAM.git
+	url = ../RAM.git
 [submodule "JTAG"]
 	path = JTAG
-	url = git@gitlab.com:a-core/a-core_chisel/JTAG.git
+	url = ../JTAG.git
 [submodule "amba"]
 	path = amba
-	url = git@gitlab.com:a-core/a-core_chisel/amba.git
+	url = ../amba.git

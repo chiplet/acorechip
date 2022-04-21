@@ -1,15 +1,9 @@
 [submodule "ACoreBase"]
 	path = ACoreBase
 	url = ../ACoreBase.git
-[submodule "GPIO"]
-	path = GPIO
-	url = ../GPIO.git
 [submodule "ProgMem"]
 	path = ProgMem
 	url = ../ProgMem.git
-[submodule "RAM"]
-	path = RAM
-	url = ../RAM.git
 [submodule "JTAG"]
 	path = JTAG
 	url = ../JTAG.git

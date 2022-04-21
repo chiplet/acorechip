@@ -6,8 +6,8 @@ import subprocess
 supported_extensions = ["m", "f"]
 
 ext_strings = []
-for i in range(len(supported_extensions)):
-    for comb in itertools.combinations(supported_extensions, i+1):
+for i in range(len(supported_extensions)+1):
+    for comb in itertools.combinations(supported_extensions, i):
         ext_strings.append(''.join(comb))
 
 for ext in ext_strings:

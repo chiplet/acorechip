@@ -1,0 +1,9 @@
+default:
+  image: registry.gitlab.com/a-core/a-core_chisel/ci-test-container:main
+
+test-build:
+  stage: test
+  script:
+    - ./init_submodules.sh
+    - ./ci/build-extension-combinations.py
+

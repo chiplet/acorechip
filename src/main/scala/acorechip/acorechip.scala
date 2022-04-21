@@ -65,7 +65,7 @@ class ACoreChip(
 
   val memory_map = Map[MemoryRange, AXI4LSlave] (
     MemoryRange(begin="h2000_0000", depth=14, mode=MemoryMode.RW) -> ram,
-    MemoryRange(begin="h3000_0000", depth=4, mode=MemoryMode.RW) -> gpio
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio
   )
   println(memory_map)
   

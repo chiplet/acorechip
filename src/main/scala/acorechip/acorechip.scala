@@ -30,8 +30,8 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_fault = Output(Bool())
 
   // Memory mapped IO
-  val gpi = Input(UInt(8.W))
-  val gpo = Output(UInt(8.W))
+  val gpi = Input(UInt(32.W))
+  val gpo = Output(UInt(32.W))
 }
 
 // TODO: Should this reuse ACoreBase DebugIO instead?
@@ -109,9 +109,8 @@ class ACoreChip(
 
   //================================= Connections to external world =================================== 
 
-  io.gpo := gpio.io.out_vec(7,0)
-
-  gpio.io.in_vec := Cat(0.U, io.gpi)
+  io.gpo := gpio.io.out_vec
+  gpio.io.in_vec := io.gpi
 
   io.core_fault := core.io.core_fault
   if (debug) {

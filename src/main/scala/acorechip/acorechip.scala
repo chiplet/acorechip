@@ -30,8 +30,8 @@ class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
   val core_fault = Output(Bool())
 
   // Memory mapped IO
-  val gpi = Input(UInt(8.W))
-  val gpo = Output(UInt(8.W))
+  val gpi = Input(UInt(32.W))
+  val gpo = Output(UInt(32.W))
 }
 
 // TODO: Should this reuse ACoreBase DebugIO instead?
@@ -61,8 +61,11 @@ class ACoreChip(
   val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, 1 << 14))
 
+  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
+
   val memory_map = Map[MemoryRange, AXI4LSlave] (
     MemoryRange(begin="h2000_0000", depth=14, mode=MemoryMode.RW) -> ram,
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio
   )
   println(memory_map)
   
@@ -106,8 +109,8 @@ class ACoreChip(
 
   //================================= Connections to external world =================================== 
 
-  // FIXME: Implement AXI4-Lite based memory mapped GPIO
-  io.gpo := DontCare
+  io.gpo := gpio.io.out_vec
+  gpio.io.in_vec := io.gpi
 
   io.core_fault := core.io.core_fault
   if (debug) {

@@ -1,6 +1,15 @@
 default:
   image: registry.gitlab.com/a-core/a-core_chisel/ci-test-container:main
 
+pages:
+  script:
+    - ./ci/build-scaladoc-docs.sh
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+
 test-build:
   stage: test
   script:

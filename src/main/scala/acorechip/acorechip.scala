@@ -62,10 +62,12 @@ class ACoreChip(
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, 1 << 14))
 
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
+  val sim_printer = Module(new AXI4LPrinter(addr_width=32, data_width=32))
 
   val memory_map = Map[MemoryRange, AXI4LSlave] (
     MemoryRange(begin="h2000_0000", depth=14, mode=MemoryMode.RW) -> ram,
-    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
+    MemoryRange(begin="h3000_1000", depth=2, mode=MemoryMode.W) -> sim_printer
   )
   println(memory_map)
   

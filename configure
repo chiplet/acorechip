@@ -140,7 +140,7 @@ clean:
 MMOD ?=
 memmap:
 	cp \$(VERILOGPATH)/\$(MMOD).v  \$(VERILOGPATH)/\$(MMOD)_unmapped.orig.v
-	\$(SBT) 'runMain \$(MMOD).\$(MMOD) -td \$(VERILOGPATH) --infer-rw \$(MMOD) --repl-seq-mem -c:\$(MMOD):-o:\$(VERILOGPATH)/\$(MMOD).conf'
+	\$(SBT) 'runMain \$(PACKAGE).\$(MMOD) \$(MAINPARAMS) -td \$(VERILOGPATH) --infer-rw \$(MMOD) --repl-seq-mem -c:\$(MMOD):-o:\$(VERILOGPATH)/\$(MMOD).conf'
 
 # Generate cleanup recipes for individual modules
 `for i in ${MODULES}; do

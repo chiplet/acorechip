@@ -18,13 +18,9 @@ import jtag._
 import jtag.config._
 
 /** IO definitions for ACoreChip */
-class ACoreChipIO(progmem_depth_bits: Int = 16) extends Bundle {
+class ACoreChipIO(progmem_depth_bits: Int = 16, hasTRSTn: Boolean = false) extends Bundle {
   // Jtag IOs
-  val tapRST = Input(Bool())
-  val TCK = Input(Bool())
-  val TMS = Input(Bool())
-  val TDI = Input(Bool())
-  val TDO = Output(new Tristate())
+  val jtag = Flipped(new TAPIO(hasTRSTn))
 
   // Core error flag
   val core_fault = Output(Bool())
@@ -39,6 +35,40 @@ class DebugIO extends Bundle {
   val instruction_text = Output(Bits(100.W))
 }
 
+/** Invert active low async reset and synchronize its deassertation
+  * Use this to synchronize asyncronous resets from top-level IO
+  */
+class AsyncResetSyncBB(activeLow: Boolean = false) extends BlackBox with HasBlackBoxInline {
+  val io = IO(new Bundle {
+    val clock       = Input(Clock())        // system clock
+    val areset_in   = Input(AsyncReset())   // async reset from external world with configurable polarity
+    val areset_sync = Output(AsyncReset())  // active high async reset with synchronized deassertion
+  })
+  val polarity = if (activeLow) "negedge" else "posedge"
+  val level = if (activeLow) "!areset_in" else "areset_in"
+  setInline(
+    "AsyncResetSyncBB.v",
+    s"""
+    |module AsyncResetSyncBB(
+    |  input  wire clock,
+    |  input  wire areset_in,
+    |  output wire areset_sync
+    |);
+    |  reg first, second;
+    |  always @(posedge clock or $polarity areset_in)
+    |    if ($level) begin
+    |      first <= 1'b1;
+    |      second <= 1'b1;
+    |    end else begin
+    |      first <= 1'b0;
+    |      second <= first;
+    |    end
+    |  assign areset_sync = second;
+    |endmodule
+    """.stripMargin
+  )
+}
+
 /** Module definition for ACoreChip */
 class ACoreChip(
   XLEN: Int = 32,
@@ -47,7 +77,7 @@ class ACoreChip(
   jtag_config: JtagConfig
 ) extends Module {
 
-  val io = IO(new ACoreChipIO)
+  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false)))
   val debug_io = if (debug) Some(IO(new DebugIO)) else None
 
   //=========================================== Submodules =============================================
@@ -119,17 +149,17 @@ class ACoreChip(
     debug_io.get.instruction_text := core.debug_io.get.instruction_text
   }
 
-  //jtag
-  jtag.io.tapRST 	<> io.tapRST
-  jtag.io.TCK		<> io.TCK
-  jtag.io.TMS		<> io.TMS
-  jtag.io.TDI		<> io.TDI
-  jtag.io.TDO		<> io.TDO
-
-  //TODO: Figure out what is not connected
-  jtag.tdrio.in := DontCare
-  if (jtag_config.debug.getOrElse(false)) {
-    jtag.debug.get.idcode.get := DontCare
+  // JTAG TAP  
+  io.jtag <> jtag.tapio
+  jtag.tdrio.in := DontCare  // TODO: Figure out what is not connected
+  
+  // Connect TRSTn if defined
+  if (jtag_config.has_trstn.getOrElse(false)) {
+    // syncronize async reset deassertion
+    val trstn_sync = Module(new AsyncResetSyncBB(activeLow = true))
+    trstn_sync.io.clock := clock
+    trstn_sync.io.areset_in := io.jtag.TRSTn.get
+    jtag.tapio.TRSTn.get := trstn_sync.io.areset_sync
   }
 }
 

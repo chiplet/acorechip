@@ -1,5 +1,6 @@
-syntax_version: 1
+syntax_version: 2
 debug: false
+has_trstn: true
 
 ir_width: 4
 tdrs:

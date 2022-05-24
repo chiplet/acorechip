@@ -88,13 +88,13 @@ class ACoreChip(
   val aclk = clock
   val aresetn = !(reset.asBool)
 
-  val progmem = Module(new ProgMem(depth_bits=progmem_depth_bits))
+  val progmem = Module(new ProgMem(first_addr="h0000_1000", depth_bits=progmem_depth_bits, addr_width=XLEN, data_width=XLEN))
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=12))
-
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
   val sim_printer = Module(new AXI4LPrinter(addr_width=32, data_width=32))
 
   val memory_map = Map[MemoryRange, AXI4LSlave] (
+    MemoryRange(begin="h0000_1000", depth=progmem_depth_bits, mode=MemoryMode.R) -> progmem,
     MemoryRange(begin="h2000_0000", depth=12+2, mode=MemoryMode.RW) -> ram,
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
     MemoryRange(begin="h3000_1000", depth=2, mode=MemoryMode.W) -> sim_printer
@@ -135,8 +135,11 @@ class ACoreChip(
   core.io.core_en := core_en_cdc_reg
 
   //progmem
-  core.io.progmem_data := progmem.io.mem_data_out
-  progmem.io.mem_data_addr := core.io.progmem_addr
+  core.io.ifetch_rdata_valid := progmem.io.mem_rdata_valid
+  core.io.ifetch_rdata := progmem.io.mem_rdata
+  core.io.ifetch_gnt := progmem.io.mem_gnt
+  progmem.io.mem_raddr := core.io.ifetch_raddr
+  progmem.io.mem_req := core.io.ifetch_req
 
 
   //================================= Connections to external world =================================== 

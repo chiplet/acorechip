@@ -55,10 +55,10 @@ async def test_pipeline(dut):
 
     # Write to progmem slots
     for i in range(0, int(len(elf)/4)):
-        dut.progmem.mem_array_0[0x400 + i].value = elf[i*4]
-        dut.progmem.mem_array_1[0x400 + i].value = elf[i*4 + 1]
-        dut.progmem.mem_array_2[0x400 + i].value = elf[i*4 + 2]
-        dut.progmem.mem_array_3[0x400 + i].value = elf[i*4 + 3]
+        dut.progmem.mem_array_0[0x00 + i].value = elf[i*4]
+        dut.progmem.mem_array_1[0x00 + i].value = elf[i*4 + 1]
+        dut.progmem.mem_array_2[0x00 + i].value = elf[i*4 + 2]
+        dut.progmem.mem_array_3[0x00 + i].value = elf[i*4 + 3]
 
     reset.value = 0
     dut.core_io_core_en.value = 0

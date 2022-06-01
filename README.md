@@ -3,7 +3,7 @@
 program and random access memories and any other desired memory mapped peripherals. The high-level
 architecture is shown below:
 
-![ACoreChip architecture diagram](diagrams/ACoreChip.svg)
+![ACoreChip architecture diagram](diagrams/acorechip.svg)
 
 * System bus and memory mapped modules are shown in blue
 * Traditional Chisel modules are shown in orange

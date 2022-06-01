@@ -1,26 +1,20 @@
 # ACoreChip
+
+This repository contains the top level module for the A-Core chip-level Chisel implementation. A developers' [tutorial](https://gitlab.com/a-core/a-core_documentation/tutorials/-/blob/master/a-core_chisel-dev-guide.md) is available to get you started with the A-Core hardware development.
+
 `ACoreChip` is an SoC implementation that consists of the `ACoreBase` RV32IM processor core,
-program and random access memories and any other desired memory mapped peripherals. The high-level
+program and random access memories, and any other desired memory mapped peripherals. The high-level
 architecture is shown below:
 
 ![ACoreChip architecture diagram](diagrams/acorechip.svg)
 
-* System bus and memory mapped modules are shown in blue
-* Traditional Chisel modules are shown in orange
-
 ## Notable features (or lack thereof):
-* RISC-V Instruction Set Architecture (RV32IM)
+* RISC-V Instruction Set Architecture (RV32I[M][F])
 * Harvard architecture
 * No pipelining
-* ISA extensions can be toggled on/off in configuration
-* Memory mapped IO and peripherals with an automatically generated bus interconnect
-* Generates a verilog descripion of the design
-
-## Memory Bus Generation
-The bus interconnect for memory mapped peripherals is generated automatically from a
-`Map` data structure which maps individual Chisel modules to their corresponding memory
-ranges. These can be any arbitrary Chisel modules as long as they conform to the bus interface
-documented [here](./src/main/scala/bus/README.md).
+* ISA extensions can be independently toggled on/off in configuration
+* Memory mapped IO and peripherals with an automatically generated AXI4-Lite interconnect
+* Generates a verilog descripion of the design for implementation platform tools
 
 ## Quickstart
 The following sequence of commands can be used to generated the verilog description of the design:

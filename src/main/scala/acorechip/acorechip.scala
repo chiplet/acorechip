@@ -138,7 +138,6 @@ class ACoreChip(
   core.io.ifetch_rdata_valid := progmem.io.mem_rdata_valid
   core.io.ifetch_rdata := progmem.io.mem_rdata
   core.io.ifetch_gnt := progmem.io.mem_gnt
-  core.io.ifetch_misalig := progmem.io.misalig
   core.io.ifetch_fault := progmem.io.fault
   progmem.io.mem_raddr := core.io.ifetch_raddr
   progmem.io.mem_req := core.io.ifetch_req

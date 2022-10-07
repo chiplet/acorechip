@@ -9,10 +9,12 @@ pages:
       - public
   rules:
     - if: '$CI_COMMIT_BRANCH == "master"'
+  when: manual
 
 test-build:
   stage: test
   script:
     - ./init_submodules.sh
     - ./ci/build-extension-combinations.py
+  when: manual
 

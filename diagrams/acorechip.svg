@@ -8,8 +8,8 @@
    xmlns:xlink="http://www.w3.org/1999/xlink"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   sodipodi:docname="acorechip.svg"
-   inkscape:version="0.92.4 (unknown)"
+   sodipodi:docname="acorechip_w_uart.svg"
+   inkscape:version="0.92.5 (2060ec1f9f, 2020-04-08)"
    version="1.1"
    id="svg2"
    height="306.00003"
@@ -628,15 +628,15 @@
      inkscape:snap-bbox="false"
      inkscape:window-maximized="1"
      inkscape:window-y="27"
-     inkscape:window-x="0"
-     inkscape:window-height="1136"
-     inkscape:window-width="1920"
+     inkscape:window-x="72"
+     inkscape:window-height="1376"
+     inkscape:window-width="2488"
      showgrid="true"
      inkscape:current-layer="layer1"
      inkscape:document-units="px"
-     inkscape:cy="58.398471"
-     inkscape:cx="273.05946"
-     inkscape:zoom="1.0218818"
+     inkscape:cy="150.0034"
+     inkscape:cx="495.20346"
+     inkscape:zoom="4.0875272"
      inkscape:pageshadow="2"
      inkscape:pageopacity="0.0"
      borderopacity="1.0"
@@ -659,7 +659,7 @@
         <dc:format>image/svg+xml</dc:format>
         <dc:type
            rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
-        <dc:title />
+        <dc:title></dc:title>
       </cc:Work>
     </rdf:RDF>
   </metadata>
@@ -5035,20 +5035,18 @@
     </g>
     <text
        xml:space="preserve"
-       style="font-size:16px;line-height:1;font-family:sans-serif"
-       x="1089.9062"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:16px;line-height:1;font-family:sans-serif;-inkscape-font-specification:'sans-serif, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-feature-settings:normal;text-align:start;writing-mode:lr-tb;text-anchor:start"
+       x="1031.7811"
        y="433.13284"
        id="text16394"><tspan
          sodipodi:role="line"
-         x="1089.9062"
-         y="433.13284"
-         style="font-size:16px;text-align:center;text-anchor:middle"
-         id="tspan40490">ACoreBase</tspan><tspan
+         id="tspan2315"
+         x="1031.7811"
+         y="433.13284">ACoreBase</tspan><tspan
          sodipodi:role="line"
-         x="1089.9062"
-         y="449.13284"
-         style="font-size:16px;text-align:center;text-anchor:middle"
-         id="tspan40494">RV32I[M][F]</tspan></text>
+         id="tspan2317"
+         x="1031.7811"
+         y="449.13284">RV32I[M][F][C]</tspan></text>
     <g
        id="g35319">
       <path
@@ -5156,18 +5154,6 @@
          d="m 1005,427.49999 15,-10.00001 v 4.99998 l 40,2e-5 v -5 l 15,10.00001 -15,9.99999 v -5 h -40 v 5 z"
          style="fill:#ffcc00;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
     </g>
-    <text
-       id="text5954"
-       y="-1376.5078"
-       x="460.05582"
-       style="font-size:16px;line-height:1;font-family:sans-serif"
-       xml:space="preserve"
-       transform="rotate(90)"><tspan
-         id="tspan5952"
-         style="font-size:16px;text-align:center;text-anchor:middle"
-         y="-1376.5078"
-         x="460.05582"
-         sodipodi:role="line">...</tspan></text>
     <g
        id="g5971"
        transform="translate(270,100.00001)">
@@ -5178,18 +5164,6 @@
          d="m 1005,402.49999 15,-10.00001 v 4.99998 l 35,2e-5 v 50 H 615 v -55 l -5,-10e-6 10,-14.99999 10,15 h -5 v 45 h 420 v -30 h -25 v 5 z"
          style="fill:#ffcc00;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
     </g>
-    <text
-       transform="rotate(90)"
-       xml:space="preserve"
-       style="font-size:16px;line-height:1;font-family:sans-serif"
-       x="460.05582"
-       y="-1309.0078"
-       id="text5995"><tspan
-         sodipodi:role="line"
-         x="460.05582"
-         y="-1309.0078"
-         style="font-size:16px;text-align:center;text-anchor:middle"
-         id="tspan5993">...</tspan></text>
     <rect
        style="fill:#f2f2f2;stroke:#000000;stroke-width:0.99999499px"
        id="rect6021"
@@ -5535,5 +5509,105 @@
         </g>
       </g>
     </g>
+    <rect
+       rx="4.6666617"
+       style="display:inline;fill:#f2f2f2;stroke:#000000;stroke-width:0.99999499px"
+       id="rect2260-2"
+       width="75"
+       height="42.000008"
+       x="1345"
+       y="441.5"
+       ry="4.6666617" />
+    <text
+       transform="scale(0.97590006,1.0246951)"
+       xml:space="preserve"
+       style="font-size:16.39512062px;line-height:1;font-family:sans-serif;display:inline;stroke-width:1"
+       x="1419.6638"
+       y="458.83749"
+       id="text2264-6"><tspan
+         sodipodi:role="line"
+         x="1419.6638"
+         y="458.83749"
+         style="font-size:16.39512062px;text-align:center;text-anchor:middle;stroke-width:1"
+         id="tspan2262-4">UART</tspan></text>
+    <g
+       style="display:inline;fill:#dedbe3;stroke-width:1.07945263;paint-order:fill markers stroke"
+       transform="matrix(0,1,-0.85820893,0,1598.1257,-191.7497)"
+       id="g2276-1">
+      <g
+         style="stroke-width:1.07945263;paint-order:fill markers stroke"
+         transform="translate(0,-2.4275572)"
+         id="g2274-2">
+        <g
+           style="stroke-width:1.07945263;paint-order:fill markers stroke"
+           transform="translate(0,-30.34418)"
+           id="g2272-8">
+          <rect
+             style="fill:#ffcc00;stroke:#000000;stroke-width:1.07945263px;paint-order:fill markers stroke"
+             id="rect2266-8"
+             width="15"
+             height="18.643475"
+             x="648.24969"
+             y="309.07474" />
+          <text
+             xml:space="preserve"
+             style="font-size:10.66670036px;line-height:1.25;font-family:sans-serif;fill:#000000;stroke:none;stroke-width:1.07945263;paint-order:fill markers stroke"
+             x="-325.16733"
+             y="659.63251"
+             id="text2270-9"
+             transform="rotate(-90)"><tspan
+               sodipodi:role="line"
+               id="tspan2268-2"
+               x="-325.16733"
+               y="659.63251"
+               style="fill:#000000;stroke:none;stroke-width:1.07945263;paint-order:fill markers stroke">SP</tspan></text>
+        </g>
+      </g>
+    </g>
+    <g
+       style="display:inline"
+       id="g5929-3"
+       transform="translate(270,37.000012)">
+      <path
+         inkscape:connector-curvature="0"
+         sodipodi:nodetypes="ccccccccccc"
+         id="path5927-8"
+         d="m 1005,427.49999 15,-10.00001 v 4.99998 l 40,2e-5 v -5 l 15,10.00001 -15,9.99999 v -5 h -40 v 5 z"
+         style="fill:#ffcc00;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
+    </g>
+    <g
+       style="display:inline"
+       id="g6043-8"
+       transform="translate(-44.5,145.5)">
+      <rect
+         ry="0"
+         y="312.5"
+         x="1475"
+         height="10"
+         width="10"
+         id="rect6031-7"
+         style="fill:#ffffff;fill-opacity:1;stroke:#000000;stroke-width:1.51181102;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;paint-order:markers stroke fill" />
+      <path
+         inkscape:connector-curvature="0"
+         id="path6033-9"
+         d="m 1475,322.49999 5,-5"
+         style="fill:none;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
+      <path
+         inkscape:connector-curvature="0"
+         id="path6035-6"
+         d="m 1485,312.49999 -5,5"
+         style="fill:none;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
+      <path
+         sodipodi:nodetypes="cc"
+         inkscape:connector-curvature="0"
+         id="path6037-0"
+         d="m 1485,322.49999 -10,-10"
+         style="fill:none;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" />
+    </g>
+    <path
+       style="display:inline;fill:none;stroke:#000000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       d="m 1420,463 h 10.5"
+       id="path6045-4"
+       inkscape:connector-curvature="0" />
   </g>
 </svg>

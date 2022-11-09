@@ -9,12 +9,15 @@ pages:
       - public
   rules:
     - if: '$CI_COMMIT_BRANCH == "master"'
-  when: manual
+      when: always
 
 test-build:
   stage: test
   script:
     - ./init_submodules.sh
     - ./ci/build-extension-combinations.py
-  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    - when: manual
 

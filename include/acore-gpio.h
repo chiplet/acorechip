@@ -1,4 +1,4 @@
-// Automatically generated Mon Dec 12 16:07:55 EET 2022
+// Automatically generated Wed Dec 14 14:33:52 EET 2022
 
 #ifndef ACORE_GPIO_MMAP_H
 #define ACORE_GPIO_MMAP_H

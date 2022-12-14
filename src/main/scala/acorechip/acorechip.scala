@@ -79,7 +79,7 @@ class ACoreChip(
   progmem_depth_bits: Int = 16,
   debug: Boolean = false,
   jtag_config: JtagConfig
-) extends Module {
+) extends Module with genCHeaders {
 
   val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false)))
   val debug_io = if (debug) Some(IO(new DebugIO)) else None
@@ -103,7 +103,7 @@ class ACoreChip(
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
     MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W) -> uart
   )
-  println(memory_map)
+  genCHeaders(memory_map, file="include/a-core.h", moduleName="a_core")
   
   // FIXME: Disallow overlapping memory ranges in memory map
 

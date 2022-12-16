@@ -17,6 +17,8 @@ import amba.common._
 import jtag._
 import jtag.config._
 
+import java.nio.file.Paths
+
 /** IO definitions for ACoreChip */
 class ACoreChipIO(progmem_depth_bits: Int = 16, hasTRSTn: Boolean = false) extends Bundle {
   // Jtag IOs
@@ -78,7 +80,9 @@ class ACoreChip(
   XLEN: Int = 32,
   progmem_depth_bits: Int = 16,
   debug: Boolean = false,
-  jtag_config: JtagConfig
+  jtag_config: JtagConfig,
+  gen_cheaders: Boolean = false,
+  cheaders_target_dir: Option[String] = None
 ) extends Module with genCHeaders {
 
   val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false)))
@@ -103,7 +107,15 @@ class ACoreChip(
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
     MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W) -> uart
   )
-  genCHeaders(memory_map, file="include/a-core.h", moduleName="a_core")
+
+  if (gen_cheaders) printAllCHeaders()
+
+  def printAllCHeaders() = {
+    val target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
+    genCHeaders(memory_map, file=Paths.get(target_dir, "a-core.h").toString(), moduleName="a_core")
+    gpio.genCHeaders(gpio.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="ACORE_GPIO")
+    uart.genCHeaders(uart.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="ACORE_UART")
+  }
   
   // FIXME: Disallow overlapping memory ranges in memory map
 
@@ -180,16 +192,20 @@ class ACoreChip(
 object ACoreChip extends App with a_core_common.OptionParser {
   // Parse command-line arguments
   val default_opts : Map[String, String] = Map(
-    "-isa_string"         ->  "rv32i",
-    "-progmem_depth_bits" ->  "16",
-    "-config_file"        ->  "jtag-config.yml",
-    "-debug"              ->  "false",
+    "-isa_string"          ->  "rv32i",
+    "-progmem_depth_bits"  ->  "16",
+    "-config_file"         ->  "jtag-config.yml",
+    "-debug"               ->  "false",
+    "-cheaders_target_dir" ->  "include",
+    "-gen_cheaders"        ->  "false"
   )
   val help = Seq(
-    ("-debug",              "Boolean",  "Generate debug nets. Default \"false\""),
-    ("-isa_string",         "String",   "RISC-V ISA string. Default \"rv32i\""),
-    ("-progmem_depth_bits", "Int",      "Program memory address bus depth in bits. Default \"16\""),
-    ("-config_file",        "String",   "Generator YAML configuration file name. Default \"jtag-config.yml\".")
+    ("-debug",               "Boolean",  "Generate debug nets. Default \"false\""),
+    ("-isa_string",          "String",   "RISC-V ISA string. Default \"rv32i\""),
+    ("-progmem_depth_bits",  "Int",      "Program memory address bus depth in bits. Default \"16\""),
+    ("-config_file",         "String",   "Generator YAML configuration file name. Default \"jtag-config.yml\"."),
+    ("-cheaders_target_dir", "String",   "Path where to save generated include files"),
+    ("-gen_cheaders",        "Boolean",  "Generate C Headers for compatible modules (e.g. AXI4LSlave's)")
   )
   val (options, arguments) = getopts(default_opts, args.toList, help)
   printopts(options, arguments)
@@ -220,6 +236,8 @@ object ACoreChip extends App with a_core_common.OptionParser {
       progmem_depth_bits=options("-progmem_depth_bits").toInt,
       jtag_config=jtag_config.get,
       debug=options("-debug").toBoolean,
+      gen_cheaders=options("-gen_cheaders").toBoolean,
+      cheaders_target_dir=Option(options("-cheaders_target_dir"))
   )))
   (new ChiselStage).execute(arguments.toArray, annos)
 }

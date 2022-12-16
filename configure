@@ -73,7 +73,7 @@ isa_string ?= rv32i
 progmem_depth_bits ?= 16
 debug ?= false
 gen_cheaders ?= false
-cheaders_target_dir = ${VERILOGPATH}/include
+cheaders_target_dir ?= ${VERILOGPATH}/include
 
 MAINPARAMS = -isa_string \$(isa_string) \\
 			-progmem_depth_bits \$(progmem_depth_bits) \\

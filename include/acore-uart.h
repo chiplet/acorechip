@@ -1,11 +1,11 @@
-// Automatically generated Fri Dec 16 15:12:50 EET 2022
+// Automatically generated Wed Jan 11 14:09:52 EET 2023
 
-#ifndef ACORE_UART_MMAP_H
-#define ACORE_UART_MMAP_H
+#ifndef UART_MMAP_H
+#define UART_MMAP_H
 
-#define  ACORE_UART_TX_CLK_THRESH      0x0       
-#define  ACORE_UART_TX_BYTE            0x4       
-#define  ACORE_UART_TX_CTRL            0x8       
-#define  ACORE_UART_RX_FIFO            0xc       
+#define  UART_TX_CLK_THRESH      0x0       
+#define  UART_TX_BYTE            0x4       
+#define  UART_TX_CTRL            0x8       
+#define  UART_RX_FIFO            0xc       
 
-#endif /* ACORE_UART_MMAP_H */
+#endif /* UART_MMAP_H */

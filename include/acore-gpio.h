@@ -1,9 +1,9 @@
-// Automatically generated Fri Dec 16 15:12:50 EET 2022
+// Automatically generated Wed Jan 11 14:09:52 EET 2023
 
-#ifndef ACORE_GPIO_MMAP_H
-#define ACORE_GPIO_MMAP_H
+#ifndef GPIO_MMAP_H
+#define GPIO_MMAP_H
 
-#define  ACORE_GPIO_IN_REG       0x0       
-#define  ACORE_GPIO_OUT_REG      0x10      
+#define  GPIO_IN_REG       0x0       
+#define  GPIO_OUT_REG      0x10      
 
-#endif /* ACORE_GPIO_MMAP_H */
+#endif /* GPIO_MMAP_H */

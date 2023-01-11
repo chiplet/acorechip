@@ -113,8 +113,8 @@ class ACoreChip(
   def printAllCHeaders() = {
     val target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
     genCHeaders(memory_map, file=Paths.get(target_dir, "a-core.h").toString(), moduleName="a_core")
-    genCHeaders(gpio.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="ACORE_GPIO")
-    genCHeaders(uart.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="ACORE_UART")
+    genCHeaders(gpio.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="gpio")
+    genCHeaders(uart.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="uart")
   }
   
   // FIXME: Disallow overlapping memory ranges in memory map

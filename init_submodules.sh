@@ -29,7 +29,6 @@ SUBMODULES="\
     ACoreBase \
     ProgMem \
     JTAG \
-    amba \
     "
 for module in $SUBMODULES; do
     cd ${DIR}/${module}

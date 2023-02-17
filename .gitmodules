@@ -7,6 +7,3 @@
 [submodule "JTAG"]
 	path = JTAG
 	url = ../JTAG.git
-[submodule "amba"]
-	path = amba
-	url = ../amba.git

@@ -3,7 +3,7 @@
 import itertools
 import subprocess
 
-supported_extensions = ["m", "f"]
+supported_extensions = ["m", "f", "c"]
 
 ext_strings = []
 for i in range(len(supported_extensions)+1):

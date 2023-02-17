@@ -6,7 +6,30 @@ ThisBuild / scalaVersion     := "2.13.8"
 ThisBuild / version          := scala.sys.process.Process("git rev-parse --short HEAD").!!.mkString.replaceAll("\\s", "")+"-SNAPSHOT"
 ThisBuild / organization     := "Chisel-blocks"
 
+// Suppresses eviction errors for new sbt versions
+ThisBuild / evictionErrorLevel := Level.Info
+
+resolvers += "A-Core Gitlab" at "https://gitlab.com/api/v4/groups/13348068/-/packages/maven"
+
 val chiselVersion = "3.5.1"
+
+// Sets amba and a_core_common version for the whole ACoreChip project,
+// including sub-projects like ACoreBase and ProgMem
+val ambaVersion = settingKey[String]("The version of amba used for building.")
+val accVersion  = settingKey[String]("The version of a_core_common used for building")
+
+ambaVersion := "0.1+"
+accVersion  := "0.1+"
+
+lazy val acorebase = (project in file("ACoreBase"))
+acorebase / ambaVersion := ambaVersion.value
+acorebase / accVersion  := accVersion.value
+
+lazy val jtag = (project in file("JTAG"))
+
+lazy val progmem = (project in file ("ProgMem"))
+progmem / ambaVersion := ambaVersion.value
+progmem / accVersion  := accVersion.value
 
 lazy val root = (project in file("."))
   .settings(
@@ -14,7 +37,8 @@ lazy val root = (project in file("."))
     libraryDependencies ++= Seq(
       "edu.berkeley.cs" %% "chisel3" % chiselVersion,
       "edu.berkeley.cs" %% "chiseltest" % "0.5.1",
-      "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0"
+      "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0",
+      "Chisel-blocks"   %% "amba" % ambaVersion.value
     ),
     scalacOptions ++= Seq(
       "-language:reflectiveCalls",
@@ -25,6 +49,8 @@ lazy val root = (project in file("."))
     ),
     addCompilerPlugin("edu.berkeley.cs" % "chisel3-plugin" % chiselVersion cross CrossVersion.full),
   )
+  .dependsOn(acorebase, jtag, progmem)
+  .aggregate(acorebase, progmem)
 
 // Parse the version of a submodle from the git submodule status
 // for those modules not version controlled by Maven or equivalent
@@ -35,10 +61,3 @@ def gitSubmoduleHashSnapshotVersion(submod: String): String = {
 
 // Put your git-version controlled snapshots here
 // libraryDependencies += "Chisel-blocks" %% "someblock" % gitSubmoduleHashSnapshotVersion("someblock")
-libraryDependencies += "Chisel-blocks" %% "amba" % gitSubmoduleHashSnapshotVersion("amba")
-libraryDependencies += "Chisel-blocks" %% "acorebase" % gitSubmoduleHashSnapshotVersion("ACoreBase")
-libraryDependencies += "Chisel-blocks" %% "progmem" % gitSubmoduleHashSnapshotVersion("ProgMem")
-//libraryDependencies += "Chisel-blocks" %% "ram" % gitSubmoduleHashSnapshotVersion("RAM")
-//libraryDependencies += "Chisel-blocks" %% "gpio" % gitSubmoduleHashSnapshotVersion("GPIO")
-libraryDependencies += "Chisel-blocks" %% "jtag" % gitSubmoduleHashSnapshotVersion("JTAG")
-

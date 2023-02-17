@@ -2,6 +2,7 @@ Makefile
 *.swp
 project/*
 !project/plugins.sbt
+!project/build.properties
 .bloop/
 .metals/
 .bsp/

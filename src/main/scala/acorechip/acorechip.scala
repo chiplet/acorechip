@@ -11,6 +11,7 @@ import chisel3.experimental._
 import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
 import a_core_common._
 import a_core_common.util._
+import a_core_common.ACoreOptions._
 import acorebase._
 import progmem._
 import amba.axi4l._
@@ -54,7 +55,7 @@ class ACoreChip(
   jtag_config: JtagConfig,
   gen_cheaders: Boolean = false,
   cheaders_target_dir: Option[String] = None
-) extends Module with ISA_RV32I with genCHeaders {
+) extends Module with genCHeaders {
 
   val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=debug))
 

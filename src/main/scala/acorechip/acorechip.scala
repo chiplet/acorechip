@@ -10,6 +10,7 @@ import chisel3.util._
 import chisel3.experimental._
 import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
 import a_core_common._
+import a_core_common.util._
 import acorebase._
 import progmem._
 import amba.axi4l._
@@ -20,73 +21,42 @@ import jtag.config._
 import java.nio.file.Paths
 
 /** IO definitions for ACoreChip */
-class ACoreChipIO(progmem_depth_bits: Int = 16, hasTRSTn: Boolean = false) extends Bundle {
+class ACoreChipIO(hasTRSTn: Boolean = false, 
+                  enable_debug: Boolean = false) extends Bundle {
   // Jtag IOs
   val jtag = Flipped(new TAPIO(hasTRSTn))
-
   // Core error flag
   val core_fault = Output(Bool())
-
   // Memory mapped IO
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
-
   // uart
   val tx = Output(Bool())
   val rx = Input(Bool())
+  // Debug interface
+  val debug = if (enable_debug) Some(DebugIO()) else None
 }
 
-// TODO: Should this reuse ACoreBase DebugIO instead?
-class DebugIO extends Bundle {
-  val instruction_text = Output(Bits(100.W))
-}
-
-/** Invert active low async reset and synchronize its deassertation
-  * Use this to synchronize asyncronous resets from top-level IO
+/**
+  * Module definition for ACoreChip
+  *
+  * @param progmem_depth_bits Program memory address space in bits
+  * @param ram_depth_bits RAM address space in bits
+  * @param debug Enable debug interface
+  * @param jtag_config JTAG Config
+  * @param gen_cheaders Generate C header files
+  * @param cheaders_target_dir Target directory for generated C header files
   */
-class AsyncResetSyncBB(activeLow: Boolean = false) extends BlackBox with HasBlackBoxInline {
-  val io = IO(new Bundle {
-    val clock       = Input(Clock())        // system clock
-    val areset_in   = Input(AsyncReset())   // async reset from external world with configurable polarity
-    val areset_sync = Output(AsyncReset())  // active high async reset with synchronized deassertion
-  })
-  val polarity = if (activeLow) "negedge" else "posedge"
-  val level = if (activeLow) "!areset_in" else "areset_in"
-  setInline(
-    "AsyncResetSyncBB.v",
-    s"""
-    |module AsyncResetSyncBB(
-    |  input  wire clock,
-    |  input  wire areset_in,
-    |  output wire areset_sync
-    |);
-    |  reg first, second;
-    |  always @(posedge clock or $polarity areset_in)
-    |    if ($level) begin
-    |      first <= 1'b1;
-    |      second <= 1'b1;
-    |    end else begin
-    |      first <= 1'b0;
-    |      second <= first;
-    |    end
-    |  assign areset_sync = second;
-    |endmodule
-    """.stripMargin
-  )
-}
-
-/** Module definition for ACoreChip */
 class ACoreChip(
-  XLEN: Int = 32,
   progmem_depth_bits: Int = 16,
+  ram_depth_bits: Int = 16,
   debug: Boolean = false,
   jtag_config: JtagConfig,
   gen_cheaders: Boolean = false,
   cheaders_target_dir: Option[String] = None
-) extends Module with genCHeaders {
+) extends Module with ISA_RV32I with genCHeaders {
 
-  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false)))
-  val debug_io = if (debug) Some(IO(new DebugIO)) else None
+  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=debug))
 
   //=========================================== Submodules =============================================
   
@@ -97,13 +67,13 @@ class ACoreChip(
   val aresetn = !(reset.asBool)
 
   val progmem = Module(new ProgMem(first_addr="h0000_1000", depth_bits=progmem_depth_bits, addr_width=XLEN, data_width=XLEN))
-  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=12))
+  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=ram_depth_bits-2))
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
   val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=XLEN))
 
   val memory_map = Map[MemoryRange, AXI4LSlave] (
     MemoryRange(begin="h0000_1000", depth=progmem_depth_bits, mode=MemoryMode.R) -> progmem,
-    MemoryRange(begin="h2000_0000", depth=12+2, mode=MemoryMode.RW) -> ram,
+    MemoryRange(begin="h2000_0000", depth=ram_depth_bits, mode=MemoryMode.RW) -> ram,
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
     MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W) -> uart
   )
@@ -117,14 +87,14 @@ class ACoreChip(
     genCHeaders(uart.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="uart")
   }
   
-  // FIXME: Disallow overlapping memory ranges in memory map
-
+  // AXI4L Demux that selects the correct AXI4L slave based on the address
   val axi4l_mm_demux = Module(new AXI4LMMDemux(addr_width=32, data_width=32, memory_map))
   axi4l_mm_demux.clk_rst.ACLK := aclk
   axi4l_mm_demux.clk_rst.ARESETn := aresetn
 
-  // TODO: turn into a function somewhere
-  core.lsu_io <> axi4l_mm_demux.slave_port
+  // Connect demux to core LSU
+  // Connect slaves to demux
+  core.io.lsu <> axi4l_mm_demux.slave_port
   for ((module,i) <- memory_map.values.zipWithIndex) {
     axi4l_mm_demux.master_ports(i) <> module.slave_port
     module.clk_rst.ACLK := aclk
@@ -133,18 +103,10 @@ class ACoreChip(
 
   //================================== Connections between modules ==================================== 
 
-  // TODO: move to a_core_common
-  def synchronize(s: UInt) = {
-    val first = RegNext(s)
-    RegNext(first)
-  }
-  // Double-flop synchronizers or clock domain crossing
-  // The suffix `_cdc_reg` can be used as a search term for timing constraints
   val prog_addr_cdc_reg = synchronize(jtag.tdrio.out(1)) 
   val prog_data_cdc_reg = synchronize(jtag.tdrio.out(2)) 
   val prog_write_en_cdc_reg = synchronize(jtag.tdrio.out(3)) 
   val core_en_cdc_reg = synchronize(jtag.tdrio.out(4)) 
-  println(prog_addr_cdc_reg)
   progmem.io.programming_iface.addr := prog_addr_cdc_reg
   progmem.io.programming_iface.data := prog_data_cdc_reg
   progmem.io.prog_write_en := prog_write_en_cdc_reg
@@ -171,7 +133,7 @@ class ACoreChip(
 
   io.core_fault := core.io.core_fault
   if (debug) {
-    debug_io.get.instruction_text := core.debug_io.get.instruction_text
+    io.debug.get.instruction_text := core.io.debug.get.instruction_text
   }
 
   // JTAG TAP  
@@ -194,6 +156,7 @@ object ACoreChip extends App with a_core_common.OptionParser {
   val default_opts : Map[String, String] = Map(
     "-isa_string"          ->  "rv32i",
     "-progmem_depth_bits"  ->  "16",
+    "-ram_depth_bits"      ->  "16",
     "-config_file"         ->  "jtag-config.yml",
     "-debug"               ->  "false",
     "-cheaders_target_dir" ->  "include",
@@ -203,6 +166,7 @@ object ACoreChip extends App with a_core_common.OptionParser {
     ("-debug",               "Boolean",  "Generate debug nets. Default \"false\""),
     ("-isa_string",          "String",   "RISC-V ISA string. Default \"rv32i\""),
     ("-progmem_depth_bits",  "Int",      "Program memory address bus depth in bits. Default \"16\""),
+    ("-ram_depth_bits",      "Int",      "RAM address space depth in bits. Default \"16\""),
     ("-config_file",         "String",   "Generator YAML configuration file name. Default \"jtag-config.yml\"."),
     ("-cheaders_target_dir", "String",   "Path where to save generated include files"),
     ("-gen_cheaders",        "Boolean",  "Generate C Headers for compatible modules (e.g. AXI4LSlave's)")
@@ -232,8 +196,8 @@ object ACoreChip extends App with a_core_common.OptionParser {
   }
 
   val annos = Seq(ChiselGeneratorAnnotation(() => new ACoreChip(
-      XLEN=ACoreOptions.xlen,
       progmem_depth_bits=options("-progmem_depth_bits").toInt,
+      ram_depth_bits=options("-ram_depth_bits").toInt,
       jtag_config=jtag_config.get,
       debug=options("-debug").toBoolean,
       gen_cheaders=options("-gen_cheaders").toBoolean,

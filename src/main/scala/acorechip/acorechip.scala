@@ -158,7 +158,7 @@ object ACoreChip extends App with a_core_common.OptionParser {
     "-isa_string"          ->  "rv32i",
     "-progmem_depth_bits"  ->  "16",
     "-ram_depth_bits"      ->  "16",
-    "-config_file"         ->  "jtag-config.yml",
+    "-jtag_config"         ->  "jtag-config.yml",
     "-debug"               ->  "false",
     "-cheaders_target_dir" ->  "include",
     "-gen_cheaders"        ->  "false"
@@ -168,7 +168,7 @@ object ACoreChip extends App with a_core_common.OptionParser {
     ("-isa_string",          "String",   "RISC-V ISA string. Default \"rv32i\""),
     ("-progmem_depth_bits",  "Int",      "Program memory address bus depth in bits. Default \"16\""),
     ("-ram_depth_bits",      "Int",      "RAM address space depth in bits. Default \"16\""),
-    ("-config_file",         "String",   "Generator YAML configuration file name. Default \"jtag-config.yml\"."),
+    ("-jtag_config",         "String",   "JTAG configuration YAML file path. Default \"jtag-config.yml\"."),
     ("-cheaders_target_dir", "String",   "Path where to save generated include files"),
     ("-gen_cheaders",        "Boolean",  "Generate C Headers for compatible modules (e.g. AXI4LSlave's)")
   )
@@ -184,9 +184,9 @@ object ACoreChip extends App with a_core_common.OptionParser {
   println(ACoreOptions)
 
   // Parse JTAG configuration from a YAML file
-  val config_file = options("-config_file")
+  val jtag_config_file = options("-jtag_config")
   var jtag_config: Option[JtagConfig] = None
-  JtagConfig.loadFromFile(config_file) match {
+  JtagConfig.loadFromFile(jtag_config_file) match {
     case Left(config) => jtag_config = Some(config)
     case Right(err) => {
       System.err.println(s"\nCould not load JTAG configuration from file:\n${err.msg}")

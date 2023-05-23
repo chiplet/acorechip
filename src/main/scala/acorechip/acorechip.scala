@@ -11,7 +11,6 @@ import chisel3.experimental._
 import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
 import a_core_common._
 import a_core_common.util._
-import a_core_common.ACoreOptions._
 import acorebase._
 import progmem._
 import amba.axi4l._
@@ -41,43 +40,42 @@ class ACoreChipIO(hasTRSTn: Boolean = false,
 /**
   * Module definition for ACoreChip
   *
-  * @param progmem_depth_bits Program memory address space in bits
-  * @param ram_depth_bits RAM address space in bits
-  * @param debug Enable debug interface
+  * @param config ACoreConfig configuration class
   * @param jtag_config JTAG Config
   * @param gen_cheaders Generate C header files
   * @param cheaders_target_dir Target directory for generated C header files
   */
 class ACoreChip(
-  progmem_depth_bits: Int = 16,
-  ram_depth_bits: Int = 16,
-  debug: Boolean = false,
+  config: ACoreConfig,
   jtag_config: JtagConfig,
   gen_cheaders: Boolean = false,
   cheaders_target_dir: Option[String] = None
 ) extends Module with genCHeaders {
 
-  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=debug))
+  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=config.debug))
 
   //=========================================== Submodules =============================================
-  
+
   val jtag = Module(new JTAG(config=jtag_config)) 
-  val core = Module(new ACoreBase(debug=debug, enable_rvfi=false))
+  val core = Module(new ACoreBase(config=config, enable_rvfi=false))
 
   val aclk = clock
   val aresetn = !(reset.asBool)
 
-  val progmem = Module(new ProgMem(first_addr="h0000_1000", depth_bits=progmem_depth_bits, addr_width=XLEN, data_width=XLEN))
-  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=ram_depth_bits-2))
-  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
-  val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=XLEN))
-
-  val memory_map = Map[MemoryRange, AXI4LSlave] (
-    MemoryRange(begin="h0000_1000", depth=progmem_depth_bits, mode=MemoryMode.R) -> progmem,
-    MemoryRange(begin="h2000_0000", depth=ram_depth_bits, mode=MemoryMode.RW) -> ram,
-    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW) -> gpio,
-    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W) -> uart
+  lazy val memory_map = Map[MemoryRange, AXI4LSlave] (
+    MemoryRange(begin="h0000_1000", depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
+    MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
+    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, cached=false) -> uart
   )
+
+  val progmem = Module(new ProgMem(first_addr=config.pc_init, depth_bits=config.progmem_depth, addr_width=config.addr_width,
+    data_width=config.data_width))
+  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2))
+  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
+  val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=config.data_width))
+  val lsu = Module(new LSU(memory_map=memory_map, config=config))
+
 
   if (gen_cheaders) printAllCHeaders()
 
@@ -95,12 +93,14 @@ class ACoreChip(
 
   // Connect demux to core LSU
   // Connect slaves to demux
-  core.io.lsu <> axi4l_mm_demux.slave_port
+  lsu.io.lsu_port <> axi4l_mm_demux.slave_port
   for ((module,i) <- memory_map.values.zipWithIndex) {
     axi4l_mm_demux.master_ports(i) <> module.slave_port
     module.clk_rst.ACLK := aclk
     module.clk_rst.ARESETn := aresetn
   }
+
+  core.io.dmem <> lsu.io.core
 
   //================================== Connections between modules ==================================== 
 
@@ -133,7 +133,7 @@ class ACoreChip(
   uart.io.rx := io.rx
 
   io.core_fault := core.io.core_fault
-  if (debug) {
+  if (config.debug) {
     io.debug.get.instruction_text := core.io.debug.get.instruction_text
   }
 
@@ -155,33 +155,34 @@ class ACoreChip(
 object ACoreChip extends App with a_core_common.OptionParser {
   // Parse command-line arguments
   val default_opts : Map[String, String] = Map(
-    "-isa_string"          ->  "rv32i",
-    "-progmem_depth_bits"  ->  "16",
-    "-ram_depth_bits"      ->  "16",
+    "-core_config"         ->  "core-default.yml",
     "-jtag_config"         ->  "jtag-config.yml",
-    "-debug"               ->  "false",
+    "-isa_string"          -> "",
     "-cheaders_target_dir" ->  "include",
     "-gen_cheaders"        ->  "false"
   )
   val help = Seq(
-    ("-debug",               "Boolean",  "Generate debug nets. Default \"false\""),
-    ("-isa_string",          "String",   "RISC-V ISA string. Default \"rv32i\""),
-    ("-progmem_depth_bits",  "Int",      "Program memory address bus depth in bits. Default \"16\""),
-    ("-ram_depth_bits",      "Int",      "RAM address space depth in bits. Default \"16\""),
+    ("-core_config",         "String",   "A-Core configuration YAML file. Default \"core-default.yml\"."),
     ("-jtag_config",         "String",   "JTAG configuration YAML file path. Default \"jtag-config.yml\"."),
-    ("-cheaders_target_dir", "String",   "Path where to save generated include files"),
-    ("-gen_cheaders",        "Boolean",  "Generate C Headers for compatible modules (e.g. AXI4LSlave's)")
+    ("-isa_string",          "String",  "Manually set isa_string (e.g. \"rv32imfc\")."),
+    ("-cheaders_target_dir", "String",   "Path where to save generated include files. Default \"include\""),
+    ("-gen_cheaders",        "Boolean",  "Generate C Headers for compatible modules (e.g. AXI4LSlave's). Default \"false\".")
   )
   val (options, arguments) = getopts(default_opts, args.toList, help)
   printopts(options, arguments)
 
-  // parse options isa_string from isa string and update ACoreOptions state
+  val core_config_file = options("-core_config")
+  val core_config: ACoreConfig = ACoreConfig.loadFromFile(core_config_file)
+
   val isa_string = options("-isa_string")
-  if (!ACoreOptions.from(isa_string)) {
-    println("Error: Could not parse A-Core options from \"-isa_string "+isa_string+"\"")
-    sys.exit(-1)
+  
+  if (isa_string != "") {
+    core_config.extension_set = ACoreConfig.parseExtensionSet(isa_string)
   }
-  println(ACoreOptions)
+
+  core_config.validate()
+
+  println(core_config)
 
   // Parse JTAG configuration from a YAML file
   val jtag_config_file = options("-jtag_config")
@@ -197,10 +198,8 @@ object ACoreChip extends App with a_core_common.OptionParser {
   }
 
   val annos = Seq(ChiselGeneratorAnnotation(() => new ACoreChip(
-      progmem_depth_bits=options("-progmem_depth_bits").toInt,
-      ram_depth_bits=options("-ram_depth_bits").toInt,
+      config=core_config,
       jtag_config=jtag_config.get,
-      debug=options("-debug").toBoolean,
       gen_cheaders=options("-gen_cheaders").toBoolean,
       cheaders_target_dir=Option(options("-cheaders_target_dir"))
   )))

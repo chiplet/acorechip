@@ -24,9 +24,31 @@ The following sequence of commands can be used to generated the verilog descript
 ```bash
 $ ./init_submodules.sh
 $ ./configure
-$ make isa_string=rv32im debug=false rvfi=false
+$ make ACoreChip
 ```
 On success, the verilog description will be generated to `./verilog/ACoreChip.v`.
+
+## Configuration file
+A-Core uses a YAML-based configuration file for configuration options. The flow generates a configuratino class, `ACoreConfig`, from the YAML file. The default configuration file is in this repository, called `core-default.yml`. The following configuration options are available:
+
+### ACoreConfig
+- `isa_string`: String that shows which ISA extensions want to be toggled on. E.g. `rv32imc` generates a processor with M and C extensions. Possible extensions include M, F, and C extensions. String.
+- `data_width`: Processor data width. 32 only. Int.
+- `addr_width`: Processor address widht. 32 only. Int.
+- `progmem_depth`: Depth of program memory address space. Determines program memory size. Final program memory size is `2^progmem_depth`. Int.
+- `datamem_depth`: Depth of data memory address space. Determines data memory size. Final data memory size is `2^datamem_depth`. Int.
+- `bus_type`: Type of data bus. `"AXI4L"` only. String.
+- `pc_init`: The initialization address for program counter. Entered as a Chisel hex string, i.e. must start with `h`. String.
+- `dCache`: Cache configuration options for data cache. See CacheConfig.
+- `debug`: Debug signals. Boolean
+
+### CacheConfig
+- `tag_memory_type`: Tag memory type. `"ASYNC"` only. String.
+- `cache_memory_type`: Cache memory type. `"SYNC"` only. String.
+- `depth`: Number of cache lines. Int.
+- `line_depth`: Number of words in a cache line. Int.
+- `option`: Cache option. Supported types are `"ALWAYS_ON"` (cache is always used) and `"NONE"` (Cache is not used). String.
+- `write_policy`: Cache write policy. `"WRITE_THROUGH"` only.
 
 
 ## Description of scala module version control principle with git

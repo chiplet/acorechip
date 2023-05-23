@@ -42,7 +42,7 @@ SCALAPATH=${ROOTPATH}/src/main/scala
 FIRRTL_JAR="$ROOTPATH/rocket-chip/firrtl/utils/bin/firrtl.jar"
 
 VPATHDIRS=`find ${SCALAPATH}/* -type d -exec basename '{}' ';'`
-MODULES="ACoreChip"
+MODULES="ACoreChip LSU_AXI4L"
 PACKAGE="acorechip"
 
 ############################# MAKEFILE   ####################################
@@ -69,17 +69,16 @@ TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 SBT=sbt -J-Xmx16G -J-Xss8M
 
 # Default parameters
-isa_string ?= rv32i
-progmem_depth_bits ?= 16
-ram_depth_bits ?= 16
-debug ?= false
+core_config ?= core-default.yml
+jtag_config ?= jtag-config.yml
 gen_cheaders ?= false
+isa_string ?= ""
 cheaders_target_dir ?= ${VERILOGPATH}/include
 
-MAINPARAMS = -isa_string \$(isa_string) \\
-			-progmem_depth_bits \$(progmem_depth_bits) \\
-			-ram_depth_bits \$(ram_depth_bits) \\
-			-debug \$(debug) \\
+MAINPARAMS = \\
+            -core_config \$(core_config) \\
+            -isa_string \$(isa_string) \\
+            -jtag_config \$(jtag_config) \\
             -gen_cheaders \$(gen_cheaders) \\
             -cheaders_target_dir \$(cheaders_target_dir)
 

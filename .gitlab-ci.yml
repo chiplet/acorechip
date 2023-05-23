@@ -1,5 +1,5 @@
 default:
-  image: registry.gitlab.com/a-core/a-core_chisel/ci-test-container:main
+  image: registry.gitlab.com/a-core/a-core_chisel/ci-test-container:master
 
 pages:
   script:
@@ -21,3 +21,15 @@ test-build:
       when: always
     - when: manual
 
+lsu-formal-test:
+  stage: test
+  script:
+    - ./init_submodules.sh
+    - ./configure
+    - make bmc_LSU_AXI4L
+    - make cover_LSU_AXI4L
+    - make prove_LSU_AXI4L
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    - when: manual

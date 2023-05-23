@@ -1,0 +1,22 @@
+[tasks]
+cover
+bmc
+prove
+
+[options]
+cover: mode cover
+bmc: mode bmc
+prove: mode prove
+depth 40
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal LSU_AXI4L.v
+read -formal LSU_AXI4LFormal.v
+prep -top LSU_AXI4L
+
+[files]
+verilog/LSU_AXI4L.v
+verilog/LSU_AXI4LFormal.v

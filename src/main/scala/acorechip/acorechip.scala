@@ -63,7 +63,7 @@ class ACoreChip(
   val aresetn = !(reset.asBool)
 
   lazy val memory_map = Map[MemoryRange, AXI4LSlave] (
-    MemoryRange(begin="h0000_1000", depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
+    MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
     MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
     MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, cached=false) -> uart

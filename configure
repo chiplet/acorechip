@@ -42,7 +42,8 @@ SCALAPATH=${ROOTPATH}/src/main/scala
 FIRRTL_JAR="$ROOTPATH/rocket-chip/firrtl/utils/bin/firrtl.jar"
 
 VPATHDIRS=`find ${SCALAPATH}/* -type d -exec basename '{}' ';'`
-MODULES="ACoreChip LSU_AXI4L"
+MODULES="ACoreChip"
+FORMAL_MODULES="LSU_AXI4L"
 PACKAGE="acorechip"
 
 ############################# MAKEFILE   ####################################
@@ -60,6 +61,7 @@ SCALAPATH = ${SCALAPATH}
 #\$(shell mkdir -p \$(DEPDIR) >/dev/null)
 \$(shell mkdir -p \$(VERILOGPATH) >/dev/null)
 MODULES= ${MODULES}
+FORMAL_MODULES = ${FORMAL_MODULES}
 PACKAGE=${PACKAGE}
 
 TARGETS = \$(foreach name,\$(MODULES), \$(VERILOGPATH)/\$(name).v)
@@ -106,23 +108,23 @@ format_all:
     echo -e "$i: \\$(VERILOGPATH)/$i.v"
 done`
 
-`for i in ${MODULES}; do
+`for i in ${FORMAL_MODULES}; do
 	echo ".PHONY: ${VERILOGDIR}/${i}Formal.v"
     echo "${VERILOGDIR}/${i}Formal.v: src/main/resources/${i}Formal.v"
     echo -e "\t\\$(SBT) 'runMain \\$(PACKAGE).${i} -formal true -td ${VERILOGDIR}'"
 done`
 
-`for i in ${MODULES}; do
+`for i in ${FORMAL_MODULES}; do
     echo "bmc_$i: ${VERILOGDIR}/${i}Formal.v"
     echo -e "\tsby -f formal/$i.sby bmc"
 done`
 
-`for i in ${MODULES}; do
+`for i in ${FORMAL_MODULES}; do
     echo "cover_$i: ${VERILOGDIR}/${i}Formal.v"
     echo -e "\tsby -f formal/$i.sby cover"
 done`
 
-`for i in ${MODULES}; do
+`for i in ${FORMAL_MODULES}; do
     echo "prove_$i: ${VERILOGDIR}/${i}Formal.v"
     echo -e "\tsby -f formal/$i.sby prove"
 done`

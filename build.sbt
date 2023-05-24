@@ -31,7 +31,7 @@ lazy val progmem = (project in file ("ProgMem"))
 progmem / ambaVersion := ambaVersion.value
 progmem / accVersion  := accVersion.value
 
-lazy val root = (project in file("."))
+lazy val acorechip = (project in file("."))
   .settings(
     name := "acorechip",
     libraryDependencies ++= Seq(

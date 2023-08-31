@@ -29,7 +29,7 @@ $ make ACoreChip
 On success, the verilog description will be generated to `./verilog/ACoreChip.v`.
 
 ## Configuration file
-A-Core uses a YAML-based configuration file for configuration options. The flow generates a configuratino class, `ACoreConfig`, from the YAML file. The default configuration file is in this repository, called `core-default.yml`. The following configuration options are available:
+A-Core uses a YAML-based configuration file for configuration options. The flow generates a configuration class, `ACoreConfig`, from the YAML file. The default configuration file is in this repository, called `core-default.yml`. The following configuration options are available:
 
 ### ACoreConfig
 - `isa_string`: String that shows which ISA extensions want to be toggled on. E.g. `rv32imc` generates a processor with M and C extensions. Possible extensions include M, F, and C extensions. String.
@@ -40,6 +40,7 @@ A-Core uses a YAML-based configuration file for configuration options. The flow 
 - `bus_type`: Type of data bus. `"AXI4L"` only. String.
 - `pc_init`: The initialization address for program counter. Entered as a Chisel hex string, i.e. must start with `h`. String.
 - `dCache`: Cache configuration options for data cache. See CacheConfig.
+- `perf_monitors`: Performance monitor options. See PerfMonitorConfig
 - `debug`: Debug signals. Boolean
 
 ### CacheConfig
@@ -49,6 +50,9 @@ A-Core uses a YAML-based configuration file for configuration options. The flow 
 - `line_depth`: Number of words in a cache line. Int.
 - `option`: Cache option. Supported types are `"ALWAYS_ON"` (cache is always used) and `"NONE"` (Cache is not used). String.
 - `write_policy`: Cache write policy. `"WRITE_THROUGH"` only.
+
+### PerfMonitorConfig
+- `hpm_counters`: Indicates which hpm counters are generated. List members can be numbers between 3-31. List.
 
 
 ## Description of scala module version control principle with git

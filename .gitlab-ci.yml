@@ -1,5 +1,5 @@
 default:
-  image: registry.gitlab.com/a-core/a-core_chisel/ci-test-container:master
+  image: registry.gitlab.com/a-core/a-core_chisel/ci-chisel-container:master
 
 pages:
   script:

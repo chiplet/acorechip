@@ -87,7 +87,7 @@ class ACoreChip(
   }
   
   // AXI4L Demux that selects the correct AXI4L slave based on the address
-  val axi4l_mm_demux = Module(new AXI4LMMDemux(addr_width=32, data_width=32, memory_map))
+  val axi4l_mm_demux = Module(new AXI4LMMDemux(addr_width=32, data_width=32, memory_map.keySet.toSeq))
   axi4l_mm_demux.clk_rst.ACLK := aclk
   axi4l_mm_demux.clk_rst.ARESETn := aresetn
 

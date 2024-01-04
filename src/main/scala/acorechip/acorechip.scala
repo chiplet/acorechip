@@ -72,7 +72,7 @@ class ACoreChip(
   val progmem = Module(new ProgMem(first_addr=config.pc_init, depth_bits=config.progmem_depth, addr_width=config.addr_width,
     data_width=config.data_width))
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2))
-  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, XLEN=32, withSync=true))
+  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
   val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=config.data_width))
   val lsu = Module(new LSU(memory_map=memory_map, config=config))
 

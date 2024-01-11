@@ -12,4 +12,13 @@ dCache:
   line_depth: 4
   option: "ALWAYS_ON"
   write_policy: "WRITE_THROUGH"
+memory_bus:
+  extra_masters:
+    dma:
+      use: true
+      fifo_depth: 2
+  extra_slaves:
+    dma_controller:
+      use: true
+      address: "h3000_2000"
 debug: false

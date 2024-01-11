@@ -62,40 +62,73 @@ class ACoreChip(
   val aclk = clock
   val aresetn = !(reset.asBool)
 
-  lazy val memory_map = Map[MemoryRange, AXI4LSlave] (
-    MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
-    MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
-    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
-    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, cached=false) -> uart
-  )
 
   val progmem = Module(new ProgMem(first_addr=config.pc_init, depth_bits=config.progmem_depth, addr_width=config.addr_width,
     data_width=config.data_width))
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2))
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
   val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=config.data_width))
-  val lsu = Module(new LSU(memory_map=memory_map, config=config))
 
+  val default_memory_map = Map[MemoryRange, AXI4LSlave] (
+    MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
+    MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
+    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, cached=false) -> uart
+  )
+
+  var extra_memory_map = scala.collection.mutable.Map[MemoryRange, AXI4LSlave]()
+
+  // Store extra masters to a list
+  var master_list = List[AXI4LDMA]()
+
+  // Optional direct memory access modules
+  for ((dma, i) <- config.memory_bus.extra_masters.dmas.zipWithIndex) {
+    if (dma.use) {
+      val dma = Module(new AXI4LDMA(addr_width=config.addr_width,
+                                    data_width=config.data_width,
+                                    fifo_depth=config.memory_bus.extra_masters.dmas(i).fifo_depth))
+      master_list = master_list :+ dma
+      extra_memory_map += (MemoryRange(begin=config.memory_bus.extra_slaves.dma_controllers(i).address,
+                                      depth = 6) -> dma)
+      dma.clk_rst.ACLK := aclk
+      dma.clk_rst.ARESETn := aresetn
+      dma.io.start_trigger := 0.U
+    }
+  }
+
+  val memory_map = default_memory_map ++ extra_memory_map
+  
+  val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=config.n_masters, memory_map.keySet.toSeq))
+  interconnect.clk_rst.ACLK := aclk
+  interconnect.clk_rst.ARESETn := aresetn
+  
+  val lsu = Module(new LSU(memory_map=memory_map, config=config))
+  
+  lsu.io.lsu_port <> interconnect.slave_ports(0)
 
   if (gen_cheaders) printAllCHeaders()
 
   def printAllCHeaders() = {
     val target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
     genCHeaders(memory_map, file=Paths.get(target_dir, "a-core.h").toString(), moduleName="a_core")
-    genCHeaders(gpio.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="gpio")
-    genCHeaders(uart.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="uart")
+    for (module <- memory_map.values) {
+      module match {
+        case x: AXI4LGPIO => genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="gpio")
+        case x: AXI4LUART => genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="uart")
+        case x: AXI4LDMA =>  genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-dma.h").toString(), moduleName="dma")
+        case _ => 
+      }
+    }
   }
-  
-  // AXI4L Demux that selects the correct AXI4L slave based on the address
-  val axi4l_mm_demux = Module(new AXI4LMMDemux(addr_width=32, data_width=32, memory_map.keySet.toSeq))
-  axi4l_mm_demux.clk_rst.ACLK := aclk
-  axi4l_mm_demux.clk_rst.ARESETn := aresetn
 
-  // Connect demux to core LSU
-  // Connect slaves to demux
-  lsu.io.lsu_port <> axi4l_mm_demux.slave_port
+  for ((module,i) <- master_list.zipWithIndex) {
+    interconnect.slave_ports(i+1) <> module.io.axi4l
+    module.clk_rst.ACLK := aclk
+    module.clk_rst.ARESETn := aresetn
+  }
+
   for ((module,i) <- memory_map.values.zipWithIndex) {
-    axi4l_mm_demux.master_ports(i) <> module.slave_port
+    interconnect.master_ports(i) <> module.slave_port
     module.clk_rst.ACLK := aclk
     module.clk_rst.ARESETn := aresetn
   }
@@ -149,6 +182,7 @@ class ACoreChip(
     trstn_sync.io.areset_in := io.jtag.TRSTn.get
     jtag.tapio.TRSTn.get := trstn_sync.io.areset_sync
   }
+
 }
 
 /** This gives you verilog */

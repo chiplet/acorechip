@@ -5,20 +5,19 @@ progmem_depth: 16
 datamem_depth: 16
 bus_type: "AXI4L"
 pc_init: "h1000"
-dCache:
-  tag_memory_type: "ASYNC"
-  cache_memory_type: "SYNC"
-  depth: 128
-  line_depth: 4
-  option: "ALWAYS_ON"
-  write_policy: "WRITE_THROUGH"
 memory_bus:
   extra_masters:
-    dma:
-      use: true
+    dmas: [
+      {
+      use: true,
       fifo_depth: 2
+      }
+    ]
   extra_slaves:
-    dma_controller:
-      use: true
+    dma_controllers: [
+      {
+      use: true,
       address: "h3000_2000"
+      }
+    ]
 debug: false

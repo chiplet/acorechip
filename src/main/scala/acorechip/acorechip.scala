@@ -86,7 +86,8 @@ class ACoreChip(
     if (dma.use) {
       val dma = Module(new AXI4LDMA(addr_width=config.addr_width,
                                     data_width=config.data_width,
-                                    fifo_depth=config.memory_bus.extra_masters.dmas(i).fifo_depth))
+                                    fifo_depth=config.memory_bus.extra_masters.dmas(i).fifo_depth,
+                                    increment_depth=config.memory_bus.extra_masters.dmas(i).increment_depth))
       master_list = master_list :+ dma
       extra_memory_map += (MemoryRange(begin=config.memory_bus.extra_slaves.dma_controllers(i).address,
                                       depth = 6) -> dma)

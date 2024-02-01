@@ -18,7 +18,7 @@ val chiselVersion = "3.5.1"
 val ambaVersion = settingKey[String]("The version of amba used for building.")
 val accVersion  = settingKey[String]("The version of a_core_common used for building")
 
-ambaVersion := "0.4+"
+ambaVersion := "0.5+"
 accVersion  := "0.3+"
 
 lazy val acorebase = (project in file("ACoreBase"))

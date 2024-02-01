@@ -67,7 +67,7 @@ class ACoreChip(
     data_width=config.data_width))
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2))
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
-  val uart = Module(new AXI4LUART(addr_width=32, data_width=32, XLEN=config.data_width))
+  val uart = Module(new AXI4LUART(addr_width=32, data_width=32, tx_fifo_depth=8))
 
   val default_memory_map = Map[MemoryRange, AXI4LSlave] (
     MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,

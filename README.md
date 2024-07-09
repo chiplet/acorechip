@@ -26,7 +26,7 @@ $ ./init_submodules.sh
 $ ./configure
 $ make ACoreChip
 ```
-On success, the verilog description will be generated to `./verilog/ACoreChip.v`.
+On success, the verilog description will be generated to `./verilog/acorechip.v`.
 
 ## Configuration file
 A-Core uses a YAML-based configuration file for configuration options. The flow generates a configuration class, `ACoreConfig`, from the YAML file. The default configuration file is in this repository, called `core-default.yml`.

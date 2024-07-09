@@ -52,6 +52,8 @@ class ACoreChip(
   cheaders_target_dir: Option[String] = None
 ) extends Module with genCHeaders {
 
+  override def desiredName = "acorechip"
+
   val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=config.debug))
 
   //=========================================== Submodules =============================================

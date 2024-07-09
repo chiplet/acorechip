@@ -55,7 +55,7 @@ done
 cat <<EOF > ${CURRENTFILE}
 #Directories
 VERILOGDIR = ${VERILOGDIR}
-VERILOGPATH = ${VERILOGPATH}
+VERILOGPATH ?= ${VERILOGPATH}
 SCALAPATH = ${SCALAPATH}
 #DEPDIR :=.depdir
 #\$(shell mkdir -p \$(DEPDIR) >/dev/null)

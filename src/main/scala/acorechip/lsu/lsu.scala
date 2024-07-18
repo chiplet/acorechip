@@ -76,6 +76,7 @@ class LSU (memory_map: Map[MemoryRange, _], config: ACoreConfig) extends Module 
 
     // Stop request if it was misaligned
     lsu.io.core.req  := (io.core.req && !(rd_misalig || wr_misalig))
+    lsu.io.core.atomic_req := false.B
 
     masking_unit.io.in.rdata := lsu.io.core.rdata.bits
 
@@ -91,6 +92,7 @@ class LSU (memory_map: Map[MemoryRange, _], config: ACoreConfig) extends Module 
     io.core.rdata.valid := cache.io.core.mem_if.rdata.valid
 
     cache.io.core.mem_if.req := (io.core.req && !(rd_misalig || wr_misalig))
+    cache.io.core.mem_if.atomic_req := io.core.atomic_req
 
     cache.io.core.mem_if.info.wdata       := masking_unit.io.out.mem.wdata
     cache.io.core.mem_if.info.wmask       := masking_unit.io.out.mem.wmask

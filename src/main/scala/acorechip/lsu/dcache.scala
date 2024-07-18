@@ -52,6 +52,7 @@ class DataCache(memory_map: Map[MemoryRange, _], config: ACoreConfig) extends Mo
   io.mem.mem_if.info.wdata := 0.U
   io.mem.mem_if.info.op_unsigned := false.B
   io.mem.mem_if.info.op_width := MemOpWidth.WORD
+  io.mem.mem_if.atomic_req := false.B // AXI side doesn't care about atomic ops yet
 
   /* Addres for reading from cache */
   val cacheReadAddr = io.core.mem_if.info.addr(config.addr_width-1, log2Ceil(config.dCache.line_depth) + 2)
@@ -80,12 +81,14 @@ class DataCache(memory_map: Map[MemoryRange, _], config: ACoreConfig) extends Mo
   val state = RegInit(CCState.COMPARE)
 
   val cacheSize = config.dCache.depth
+  val lineSize = config.dCache.line_depth
 
   val tagMemoryWidth = 32 // TODO: calculate from input parameters. Round to nearest pow2.
   val tagLowIdx = 0
   val tagHighIdx = config.addr_width - log2Ceil(config.dCache.depth) - log2Ceil(config.dCache.line_depth) - 3
 
   val validBits = RegInit(VecInit.fill(cacheSize) {false.B})
+  val reservedBits = RegInit(VecInit.fill(cacheSize) {0.U(lineSize.W)})
 
   val tagMemory = config.dCache.tag_memory_type match {
     case MemoryType.ASYNC =>
@@ -229,6 +232,56 @@ class DataCache(memory_map: Map[MemoryRange, _], config: ACoreConfig) extends Mo
       io.core.mem_if.gnt := io.mem.mem_if.gnt
       when (tagMatch) {
         validBit := false.B
+      }
+    }
+
+    if (config.extension_set.contains(ISAExtension.A)) {
+      dontTouch(reservedBits)
+
+      val atomicReadReq = readReq && io.core.mem_if.atomic_req
+      when (atomicReadReq && io.core.mem_if.gnt) {
+        // clear old reservation on other cache lines
+        for (i <- (0 until cacheSize)) {
+          reservedBits(i) := 0.U(lineSize.W)
+        }
+        // set reserved bit for current atomic load
+        reservedBits(tagIdx) := 1.U << readIdx
+      }
+
+      val atomicWriteReq = writeReq && io.core.mem_if.atomic_req
+      val atomicWriteReqReg = RegNext(atomicWriteReq)
+
+      // check if corresponding reserved bit is set
+      val atomicWriteGnt = reservedBits(tagIdx)(readIdx)
+      
+      // Block requests to memory when reserved bit is not set
+      when (atomicWriteReq && !atomicWriteGnt) {
+        io.mem.mem_if.req := false.B
+      }
+      
+      val storeCondStatus = WireDefault(UInt(32.W), !atomicWriteGnt) // zero = success
+      val storeCondStatusReg = RegNext(storeCondStatus)
+      
+      // Normal store to reserved address clears reservation
+      when (writeReq && tagMatch) {
+        reservedBits(tagIdx) := reservedBits(tagIdx) & ~(1.U << readIdx)
+      }
+
+      when (atomicWriteReq && state === CCState.COMPARE) {
+        // Immediately acknowledge failing conditional stores
+        io.core.mem_if.gnt := Mux(!atomicWriteGnt, true.B, io.mem.mem_if.gnt)
+
+        // SC.W clears all previous reservations
+        for (i <- (0 until cacheSize)) {
+          reservedBits(i) := 0.U(lineSize.W)
+        }
+      }
+
+      // Return store condition through read data bus
+      val writeGntReg = RegNext(io.core.mem_if.gnt)
+      when (writeGntReg && atomicWriteReqReg) {
+        io.core.mem_if.rdata.bits := storeCondStatusReg
+        io.core.mem_if.rdata.valid := true.B
       }
     }
   }

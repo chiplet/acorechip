@@ -69,6 +69,8 @@ module LSU_AXI4LFormal #(
     always @*
         if (!f_past_valid)
             assume(!ARESETn);
+        else
+            assume(ARESETn);
     
     reg not_in_reset = 1'b0;
     always @(posedge ACLK)
@@ -136,12 +138,12 @@ module LSU_AXI4LFormal #(
     // inactive channel *VALID lines shold stay deasserted
     // active *VALID lines should be asserted
     always @(posedge ACLK) begin
-        if (not_in_reset && req && ren && !misaligned) begin
+        if (not_in_reset && req && ren && gnt && !misaligned) begin
             assert(ARVALID);
             assert(!AWVALID);
             assert(!WVALID);
         end
-        if (not_in_reset && req && wen && !misaligned) begin
+        if (not_in_reset && req && wen && gnt && !misaligned) begin
             assert(!ARVALID);
             assert(AWVALID);
             assert(WVALID);

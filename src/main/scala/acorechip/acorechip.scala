@@ -67,7 +67,7 @@ class ACoreChip(
 
   val progmem = Module(new ProgMem(first_addr=config.pc_init, depth_bits=config.progmem_depth, addr_width=config.addr_width,
     data_width=config.data_width))
-  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2))
+  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2, if_type="dual-port"))
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
   val uart = Module(new AXI4LUART(addr_width=32, data_width=32, tx_fifo_depth=8))
 
@@ -101,7 +101,7 @@ class ACoreChip(
 
   val memory_map = default_memory_map ++ extra_memory_map
   
-  val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=config.n_masters, memory_map.keySet.toSeq))
+  val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=config.n_masters, memory_map.keySet.toSeq, arb_type = "round-robin"))
   interconnect.clk_rst.ACLK := aclk
   interconnect.clk_rst.ARESETn := aresetn
   

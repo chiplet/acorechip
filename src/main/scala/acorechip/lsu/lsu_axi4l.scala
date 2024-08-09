@@ -35,71 +35,27 @@ case class AXI4L_LSUIO(config: ACoreConfig) extends Bundle with LSUPort {
 class LSU_AXI4L(config: ACoreConfig, formal: Boolean = false) extends RawModule {
   val io = IO(new AXI4L_LSUIO(config))
 
+  val axi4lm = Module(new AXI4LMasterInterface(config.addr_width, config.data_width))
+  axi4lm.io.axi4l <> io.lsu_port
+  axi4lm.io.clk_rst.ARESETn := io.ARESETn
+  axi4lm.io.clk_rst.ACLK := io.ACLK
+
+  io.core.fault := axi4lm.io.core.read.fault || axi4lm.io.core.write.fault
+  io.core.gnt := axi4lm.io.core.read.gnt || axi4lm.io.core.write.gnt
+  io.core.rd_fault := axi4lm.io.core.read.fault
+  io.core.rd_misalig := false.B
+  io.core.rdata := axi4lm.io.core.read.data
+  io.core.wr_fault := axi4lm.io.core.write.fault
+  io.core.wr_misalig := false.B
+  axi4lm.io.core.read.req := io.core.req && io.core.info.ren
+  axi4lm.io.core.write.req := io.core.req && io.core.info.wen
+  axi4lm.io.core.write.mask := io.core.info.wmask
+  axi4lm.io.core.write.addr := Cat(io.core.info.addr(config.addr_width-1, 2), 0.U(2.W))
+  axi4lm.io.core.write.data := io.core.info.wdata
+  axi4lm.io.core.read.addr := io.core.info.addr
+
   // AXI4-Lite interface
   dontTouch(io.lsu_port)
-
-  withClockAndReset(io.ACLK, ~io.ARESETn) {
-
-    val sub_rready = io.lsu_port.AR.ready && io.lsu_port.R.ready
-    val sub_wready = io.lsu_port.AW.ready && io.lsu_port.W.ready
-    val reset_done = RegNext(true.B, false.B) // stay at false for one cycle after reset
-
-    val read_error = io.lsu_port.R.valid && (io.lsu_port.R.bits.RESP === Response.DECERR || io.lsu_port.R.bits.RESP === Response.SLVERR)
-    val write_error = io.lsu_port.B.valid && (io.lsu_port.B.bits.RESP === Response.DECERR || io.lsu_port.B.bits.RESP === Response.SLVERR)
-
-    val req  = io.core.req
-    val ren  = io.core.info.ren
-    val wen  = io.core.info.wen
-    val addr = io.core.info.addr
-    val wdata = io.core.info.wdata
-    val wmask = io.core.info.wmask
-    
-    // Invalid access width (DWORD not yet supported)
-    val inv_rd_width = Wire(Bool())
-    val inv_wr_width = Reg(Bool())
-    inv_rd_width := false.B
-    inv_wr_width := false.B
-
-    io.core.fault    := write_error || read_error
-    io.core.wr_fault := write_error || inv_wr_width
-    io.core.rd_fault := read_error || inv_rd_width
-    io.core.gnt      := req && !io.core.fault && ((ren && sub_rready) || (wen && sub_wready))
-
-
-    /* Default Values */
-    io.core.rdata.bits := 0.U
-    io.core.rdata.valid := false.B
-    io.core.rd_misalig := false.B
-    io.core.wr_misalig := false.B
-    io.lsu_port.AR.valid := false.B
-    io.lsu_port.AR.bits.ADDR := 0.U
-    io.lsu_port.AR.bits.PROT := 0.U
-    io.lsu_port.R.ready := true.B
-    io.lsu_port.AW.valid := false.B
-    io.lsu_port.AW.bits.ADDR := 0.U
-    io.lsu_port.AW.bits.PROT := 0.U
-    io.lsu_port.W.valid := false.B
-    io.lsu_port.W.bits.DATA := 0.U(config.data_width.W)
-    io.lsu_port.W.bits.STRB := 0.U
-    io.lsu_port.B.ready := true.B
-
-    when (reset_done && req && ren) {
-      io.lsu_port.AR.bits.ADDR := Cat(addr(config.addr_width-1, 2), 0.U(2.W))
-      io.lsu_port.AR.valid := true.B
-    }
-
-    when (reset_done && req && wen) {
-      io.lsu_port.AW.valid := true.B
-      io.lsu_port.AW.bits.ADDR := Cat(addr(config.addr_width-1, 2), 0.U(2.W))
-      io.lsu_port.W.valid := true.B
-      io.lsu_port.W.bits.DATA := wdata
-      io.lsu_port.W.bits.STRB := wmask
-    }
-
-    when (io.lsu_port.R.valid) {
-      io.core.rdata.valid := true.B
-      io.core.rdata.bits := io.lsu_port.R.bits.DATA
-    }
 
     /* BlackBoxed Verilog Formal Assertions */
     if (formal) {
@@ -152,7 +108,6 @@ class LSU_AXI4L(config: ACoreConfig, formal: Boolean = false) extends RawModule 
     def log2(x: Int): Int = {
       (log(x)/log(2)).toInt
     }
-  }
 }
 
 /* AXI4-Lite Manager Formal Properties */

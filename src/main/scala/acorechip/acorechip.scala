@@ -19,6 +19,7 @@ import jtag._
 import jtag.config._
 
 import java.nio.file.Paths
+import scala.collection.immutable.ListMap
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(hasTRSTn: Boolean = false, 
@@ -70,8 +71,12 @@ class ACoreChip(
   val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2, if_type="dual-port"))
   val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
   val uart = Module(new AXI4LUART(addr_width=32, data_width=32, tx_fifo_depth=8))
+  val errorSlave = Module(new AXI4LError(addr_width=32, data_width=32))
 
-  val default_memory_map = Map[MemoryRange, AXI4LSlave] (
+  // errorSlave must be index 0
+  // ListMap maintains order
+  val default_memory_map = ListMap[MemoryRange, AXI4LSlave] (
+    MemoryRange(begin="h0000_0000", depth=2, mode=MemoryMode.RW, cached=false) -> errorSlave,
     MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
     MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
     MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
@@ -99,7 +104,7 @@ class ACoreChip(
     }
   }
 
-  val memory_map = default_memory_map ++ extra_memory_map
+  val memory_map: ListMap[MemoryRange, AXI4LSlave] = default_memory_map ++ extra_memory_map
   
   val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=config.n_masters, memory_map.keySet.toSeq, arb_type = "round-robin"))
   interconnect.clk_rst.ACLK := aclk

@@ -15,10 +15,13 @@ class AsyncResetSyncBB(activeLow: Boolean = false) extends BlackBox with HasBlac
   })
   val polarity = if (activeLow) "negedge" else "posedge"
   val level = if (activeLow) "!areset_in" else "areset_in"
+
+  override def desiredName = s"AsyncResetSyncBB_$polarity"
+
   setInline(
-    "AsyncResetSyncBB.v",
+    s"AsyncResetSyncBB_$polarity.v",
     s"""
-    |module AsyncResetSyncBB(
+    |module AsyncResetSyncBB_$polarity(
     |  input  wire clock,
     |  input  wire areset_in,
     |  output wire areset_sync

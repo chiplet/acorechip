@@ -1,5 +1,8 @@
 default:
   image: registry.gitlab.com/a-core/a-core_chisel/ci-chisel-container:master
+  before_script:
+    - git config --global url."https://github.com/".insteadOf "git@github.com:"
+    - git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
 
 pages:
   script:
@@ -16,19 +19,6 @@ test-build:
   script:
     - ./init_submodules.sh
     - ./ci/build-extension-combinations.py
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: always
-    - when: manual
-
-lsu-formal-test:
-  stage: test
-  script:
-    - ./init_submodules.sh
-    - ./configure
-    - make bmc_LSU_AXI4L
-    - make cover_LSU_AXI4L
-    - make prove_LSU_AXI4L
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       when: always

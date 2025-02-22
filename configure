@@ -71,8 +71,8 @@ TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 SBT=sbt -J-Xmx16G -J-Xss8M
 
 # Default parameters
-core_config ?= core-default.yml
-jtag_config ?= jtag-config.yml
+core_config ?= ../hw_configs/core/rv32im.yml
+jtag_config ?= ../hw_configs/jtag/jtag-config.yml
 gen_cheaders ?= false
 isa_string ?= ""
 cheaders_target_dir ?= ${VERILOGPATH}/include

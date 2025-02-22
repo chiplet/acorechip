@@ -1,9 +1,12 @@
 [submodule "ACoreBase"]
 	path = ACoreBase
-	url = ../ACoreBase.git
-[submodule "ProgMem"]
-	path = ProgMem
-	url = ../ProgMem.git
+	url = git@gitlab.com:a-core/a-core_chisel/ACoreBase.git
 [submodule "JTAG"]
 	path = JTAG
-	url = ../JTAG.git
+	url = git@gitlab.com:a-core/a-core_chisel/JTAG.git
+[submodule "icache"]
+	path = icache
+	url = git@gitlab.com:a-core/a-core_chisel/icache.git
+[submodule "asyncfifo"]
+	path = asyncfifo
+	url = git@github.com:Chisel-blocks/asyncfifo.git

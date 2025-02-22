@@ -27,15 +27,15 @@ git submodule update --init
 # a_core_base_chisel must be first as it also builds a_core_common
 SUBMODULES="\
     ACoreBase \
-    ProgMem \
     JTAG \
+    icache \
+    asyncfifo \
     "
 for module in $SUBMODULES; do
     cd ${DIR}/${module}
     if [ -f "./init_submodules.sh" ]; then
         ./init_submodules.sh
     fi
-    sbt publishLocal
     cd ${DIR}
 done
 

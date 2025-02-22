@@ -1,0 +1,42 @@
+syntax_version: 2
+debug: false
+has_trstn: true
+
+ir_width: 4
+tdrs:
+  
+  - name: core_en
+    description: "A-Core CPU enable signal"
+    ir: 0x1
+    width: 1
+    chain_type: update
+
+  - name: databus_iface_addr
+    description: "Address for accessing data bus"
+    ir: 0x2
+    width: 32
+    chain_type: update
+
+  - name: databus_iface_write_data
+    description: "Data for data bus access"
+    ir: 0x3
+    width: 32
+    chain_type: update
+
+  - name: databus_iface_write_en
+    description: "Write to data bus"
+    ir: 0x4
+    width: 1
+    chain_type: update
+
+  - name: databus_iface_read_data
+    description: "Data from data bus access"
+    ir: 0x5
+    width: 32
+    chain_type: capture
+
+  - name: databus_iface_read_en
+    description: "Read from data bus"
+    ir: 0x6
+    width: 1
+    chain_type: update

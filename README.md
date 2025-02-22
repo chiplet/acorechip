@@ -2,14 +2,14 @@
 
 This repository contains the top level module for the A-Core chip-level Chisel implementation. A developers' [tutorial](https://gitlab.com/a-core/a-core_documentation/tutorials/-/blob/master/a-core_chisel-dev-guide.md) is available to get you started with the A-Core hardware development.
 
-`ACoreChip` is an SoC implementation that consists of the `ACoreBase` RV32I[M][F][C] processor core,
+`ACoreChip` is an SoC implementation that consists of the `ACoreBase` RV32I[M] processor core,
 program and random access memories, and any other desired memory mapped peripherals. The high-level
 architecture is shown below:
 
-![ACoreChip architecture diagram](diagrams/acorechip.svg)
+![ACoreChip architecture diagram](diagrams/acorechip.png)
 
 ## Notable features:
-* RISC-V Instruction Set Architecture (RV32I[M][F][C])
+* RISC-V Instruction Set Architecture (RV32I[M])
 * Harvard architecture
 * Pipelined with 7 stages
 * JTAG programming interface

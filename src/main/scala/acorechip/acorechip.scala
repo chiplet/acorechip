@@ -12,7 +12,7 @@ import chisel3.stage.{ChiselStage, ChiselGeneratorAnnotation}
 import a_core_common._
 import a_core_common.util._
 import acorebase._
-import progmem._
+import icache._
 import amba.axi4l._
 import amba.common._
 import jtag._
@@ -23,7 +23,10 @@ import scala.collection.immutable.ListMap
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(hasTRSTn: Boolean = false, 
-                  enable_debug: Boolean = false) extends Bundle {
+                  enable_debug: Boolean = false,
+                  tx_en: Boolean = false,
+                  rx_en: Boolean = false
+  ) extends Bundle {
   // Jtag IOs
   val jtag = Flipped(new TAPIO(hasTRSTn))
   // Core error flag
@@ -32,8 +35,8 @@ class ACoreChipIO(hasTRSTn: Boolean = false,
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
   // uart
-  val tx = Output(Bool())
-  val rx = Input(Bool())
+  val tx = if (tx_en) Some(Output(Bool())) else None
+  val rx = if (rx_en) Some(Input(Bool()))  else None
   // Debug interface
   val debug = if (enable_debug) Some(DebugIO()) else None
 }
@@ -55,112 +58,153 @@ class ACoreChip(
 
   override def desiredName = "acorechip"
 
-  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=config.debug))
+  val ch_target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
 
-  //=========================================== Submodules =============================================
+  val uart_tx_en = true
+  val uart_rx_en = false
 
-  val jtag = Module(new JTAG(config=jtag_config)) 
-  val core = Module(new ACoreBase(config=config, enable_rvfi=false))
+  val io = IO(new ACoreChipIO(hasTRSTn=jtag_config.has_trstn.getOrElse(false), enable_debug=config.debug, tx_en=uart_tx_en, rx_en=uart_rx_en))
 
-  val aclk = clock
-  val aresetn = !(reset.asBool)
+  val clk_rst = Wire(new AXI4LClkRst)
+  clk_rst.ACLK    := clock
+  clk_rst.ARESETn := !(reset.asBool)
 
+  //=========================================== Chip modules ===========================================
 
-  val progmem = Module(new ProgMem(first_addr=config.pc_init, depth_bits=config.progmem_depth, addr_width=config.addr_width,
-    data_width=config.data_width))
-  val ram = Module(new AXI4LSRAM(addr_width=32, data_width=32, mem_depth=config.datamem_depth-2, if_type="dual-port"))
-  val gpio = Module(new AXI4LGPIO(addr_width=32, data_width=32, withSync=true))
-  val uart = Module(new AXI4LUART(addr_width=32, data_width=32, tx_fifo_depth=8))
-  val errorSlave = Module(new AXI4LError(addr_width=32, data_width=32))
+  val jtag              = Module(new JTAGDebug(jtag_config, config))
+  val core              = Module(new ACoreBase(config=config, enable_rvfi=false))
+  val progmem           = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.progmem_depth-2, if_type="dual-port"))
+  val ram               = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.datamem_depth-2, if_type="dual-port"))
+  val gpio              = Module(new AXI4LGPIO(addr_width=config.addr_width, data_width=config.data_width, withSync=true))
+  val uart              = Module(new AXI4LUART(addr_width=config.addr_width, data_width=config.data_width, tx_en=uart_tx_en, rx_en=uart_rx_en, tx_fifo_depth=8))
+  val errorSlave        = Module(new AXI4LError(addr_width=config.addr_width, data_width=config.data_width))
+  // Arbiter to arbitrate progmem access between instruction fetch and crossbar
+  val progmemArb        = Module(new AXI4LMasterArbiter(2, config.addr_width, config.data_width, "round-robin"))
+  // Cut to combinational path (crossbar -> progmem) to improve timing
+  val progmemCut        = Module(new AXI4LCut(config.addr_width, config.data_width))
+  // lazy val because we define memory_map later
+  lazy val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=(config.n_masters + 1), memory_map, arb_type = "round-robin"))
 
+  // Memory map for AXI4L Crossbar
   // errorSlave must be index 0
-  // ListMap maintains order
-  val default_memory_map = ListMap[MemoryRange, AXI4LSlave] (
-    MemoryRange(begin="h0000_0000", depth=2, mode=MemoryMode.RW, cached=false) -> errorSlave,
-    MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, cached=false) -> progmem,
-    MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, cached=true) -> ram,
-    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, cached=false) -> gpio,
-    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, cached=false) -> uart
+  val default_memory_map = Seq[MemoryRange] (
+    MemoryRange(begin=0, end=config.pc_init.U.litValue-1, mode=MemoryMode.RW, name="AXI4LERROR"),
+    MemoryRange(begin=config.pc_init, depth=config.progmem_depth, mode=MemoryMode.R, name="PROGMEM"),
+    MemoryRange(begin="h2000_0000", depth=config.datamem_depth, mode=MemoryMode.RW, name="AXI4LSRAM"),
+    MemoryRange(begin="h3000_0000", depth=5, mode=MemoryMode.RW, name="AXI4LGPIO"),
+    MemoryRange(begin="h3000_1000", depth=4, mode=MemoryMode.W, name="AXI4LUART"),
   )
 
-  var extra_memory_map = scala.collection.mutable.Map[MemoryRange, AXI4LSlave]()
+  // Entries to be added to the crossbar memory map
+  var extra_memory_map = List[MemoryRange]()
 
   // Store extra masters to a list
   var master_list = List[AXI4LDMA]()
 
-  // Optional direct memory access modules
+  // Optional direct memory access (DMA) modules
+  var dma_use = false
   for ((dma, i) <- config.memory_bus.extra_masters.dmas.zipWithIndex) {
     if (dma.use) {
+      dma_use = true
       val dma = Module(new AXI4LDMA(addr_width=config.addr_width,
                                     data_width=config.data_width,
                                     fifo_depth=config.memory_bus.extra_masters.dmas(i).fifo_depth,
                                     increment_depth=config.memory_bus.extra_masters.dmas(i).increment_depth))
       master_list = master_list :+ dma
-      extra_memory_map += (MemoryRange(begin=config.memory_bus.extra_slaves.dma_controllers(i).address,
-                                      depth = 6) -> dma)
-      dma.clk_rst.ACLK := aclk
-      dma.clk_rst.ARESETn := aresetn
+      val dma_name: String = {
+        if (i == 0) "AXI4LDMA"
+        else s"AXI4LDMA_$i"
+      } 
+      extra_memory_map = extra_memory_map :+ (MemoryRange(begin=config.memory_bus.extra_slaves.dma_controllers(i).address,
+                                      depth = 6, name=dma_name))
+      dma.clk_rst := clk_rst
       dma.io.start_trigger := 0.U
+      // One header file for all dmas is enough if they don't have any separating features
+      if (gen_cheaders) genCHeaders(dma.memory_map, Paths.get(ch_target_dir, "/acore-dma.h").toString(), "dma", false)
     }
   }
 
-  val memory_map: ListMap[MemoryRange, AXI4LSlave] = default_memory_map ++ extra_memory_map
-  
-  val interconnect = Module(new AXI4LXBar(addr_width=32, data_width=32, n_masters=config.n_masters, memory_map.keySet.toSeq, arb_type = "round-robin"))
-  interconnect.clk_rst.ACLK := aclk
-  interconnect.clk_rst.ARESETn := aresetn
-  
-  val lsu = Module(new LSU(memory_map=memory_map, config=config))
-  
-  lsu.io.lsu_port <> interconnect.slave_ports(0)
-
-  if (gen_cheaders) printAllCHeaders()
-
-  def printAllCHeaders() = {
-    val target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
-    genCHeaders(memory_map, file=Paths.get(target_dir, "a-core.h").toString(), moduleName="a_core")
-    for (module <- memory_map.values) {
-      module match {
-        case x: AXI4LGPIO => genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-gpio.h").toString(), moduleName="gpio")
-        case x: AXI4LUART => genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-uart.h").toString(), moduleName="uart")
-        case x: AXI4LDMA =>  genCHeaders(x.memory_map, file=Paths.get(target_dir, "/acore-dma.h").toString(), moduleName="dma")
-        case _ => 
-      }
-    }
-  }
-
-  for ((module,i) <- master_list.zipWithIndex) {
-    interconnect.slave_ports(i+1) <> module.io.axi4l
-    module.clk_rst.ACLK := aclk
-    module.clk_rst.ARESETn := aresetn
-  }
-
-  for ((module,i) <- memory_map.values.zipWithIndex) {
-    interconnect.master_ports(i) <> module.slave_port
-    module.clk_rst.ACLK := aclk
-    module.clk_rst.ARESETn := aresetn
-  }
-
-  core.io.dmem <> lsu.io.core
+  // Construct the final crossbar memory map
+  val memory_map: Seq[MemoryRange] = default_memory_map ++ extra_memory_map
 
   //================================== Connections between modules ==================================== 
+  
+  interconnect.clk_rst := clk_rst
+  
+  // Connect axi4l masters to crossbar
+  jtag.axi4l      <> interconnect.slave_ports(0)
+  core.io.dmem    <> interconnect.slave_ports(1)
+  for ((module,i) <- master_list.zipWithIndex) {
+    interconnect.slave_ports(i+2) <> module.io.axi4l
+    module.clk_rst := clk_rst
+  }
 
-  val prog_addr_cdc_reg = synchronize(jtag.tdrio.out(1)) 
-  val prog_data_cdc_reg = synchronize(jtag.tdrio.out(2)) 
-  val prog_write_en_cdc_reg = synchronize(jtag.tdrio.out(3)) 
-  val core_en_cdc_reg = synchronize(jtag.tdrio.out(4)) 
-  progmem.io.programming_iface.addr := prog_addr_cdc_reg
-  progmem.io.programming_iface.data := prog_data_cdc_reg
-  progmem.io.prog_write_en := prog_write_en_cdc_reg
-  core.io.core_en := core_en_cdc_reg
+  progmemArb.slave_ports(0) <> progmemCut.master_port
 
-  //progmem
-  core.io.ifetch_rdata_valid := progmem.io.mem_rdata_valid
-  core.io.ifetch_rdata := progmem.io.mem_rdata
-  core.io.ifetch_gnt := progmem.io.mem_gnt
-  core.io.ifetch_fault := progmem.io.fault
-  progmem.io.mem_raddr := core.io.ifetch_raddr
-  progmem.io.mem_req := core.io.ifetch_req
+  // Connect axi4l slaves to crossbar
+  interconnect.master_ports(0) <> errorSlave.slave_port
+  interconnect.master_ports(1) <> progmemCut.slave_port
+  interconnect.master_ports(2) <> ram.slave_port
+  interconnect.master_ports(3) <> gpio.slave_port
+  interconnect.master_ports(4) <> uart.slave_port
+  for ((module,i) <- master_list.zipWithIndex) {
+    interconnect.master_ports(i+5) <> module.slave_port
+    module.clk_rst := clk_rst
+  }
+
+  // Connect clocks and resets
+  errorSlave.clk_rst := clk_rst
+  progmemArb.clk_rst := clk_rst
+  progmemCut.clk_rst := clk_rst
+  progmem.clk_rst    := clk_rst
+  ram.clk_rst        := clk_rst
+  gpio.clk_rst       := clk_rst
+  uart.clk_rst       := clk_rst
+
+  core.io.core_en := jtag.io.core_en
+
+  progmem.slave_port <> progmemArb.master_port
+  core.io.ifetch     <> progmemArb.slave_ports(1)
+  // Convert to local address
+  // Can we get rid of this?
+  progmemArb.slave_ports(1).AR.bits.ADDR := core.io.ifetch.AR.bits.ADDR - config.pc_init.U
+
+  val use_icache = false
+
+  if (use_icache) {
+    /* TODO - modify icache to use AXI4L input
+    val icacheConfig = ICacheConfig(
+      fetch_addr_width = 32,
+      fetch_data_width = 32,
+      refill_data_width = 32,
+      nb_ways = 4,
+      cache_size = 4096,
+      cache_line = 4
+    )
+    val icache = Module(new ICache(icacheConfig))
+    core.io.ifetch.rdata_valid := icache.io.fetch_rvalid_o
+    core.io.ifetch.rdata       := icache.io.fetch_rdata_o
+    core.io.ifetch.gnt         := icache.io.fetch_gnt_o
+    core.io.ifetch.fault       := icache.io.fetch_fault_o
+
+    icache.io.fetch_addr_i     := core.io.ifetch.raddr
+    icache.io.fetch_req_i      := core.io.ifetch.req
+
+    icache.io.refill_gnt_i     := progmem.io.mem_gnt
+    icache.io.refill_rvalid_i  := progmem.io.mem_rdata_valid
+    icache.io.refill_rdata_i   := progmem.io.mem_rdata
+    icache.io.refill_fault_i   := progmem.io.fault
+    progmem.io.mem_raddr       := icache.io.refill_addr_o
+    progmem.io.mem_req         := icache.io.refill_req_o
+  */
+  } else {
+    //core.io.ifetch.rdata_valid := progmem.io.mem_rdata_valid
+    //core.io.ifetch.rdata       := progmem.io.mem_rdata
+    //core.io.ifetch.gnt         := progmem.io.mem_gnt
+    //core.io.ifetch.fault       := progmem.io.fault
+    //progmem.io.mem_raddr       := core.io.ifetch.raddr
+    //progmem.io.mem_req         := core.io.ifetch.req
+  }
 
 
   //================================= Connections to external world =================================== 
@@ -170,8 +214,8 @@ class ACoreChip(
   gpio.io.in_vec := io.gpi
 
   // uart
-  io.tx := uart.io.tx
-  uart.io.rx := io.rx
+  io.tx.get := uart.io.tx
+  uart.io.rx := io.rx.getOrElse(true.B)
 
   io.core_fault := core.io.core_fault
   if (config.debug) {
@@ -179,16 +223,12 @@ class ACoreChip(
   }
 
   // JTAG TAP  
-  io.jtag <> jtag.tapio
-  jtag.tdrio.in := DontCare  // TODO: Figure out what is not connected
-  
-  // Connect TRSTn if defined
-  if (jtag_config.has_trstn.getOrElse(false)) {
-    // syncronize async reset deassertion
-    val trstn_sync = Module(new AsyncResetSyncBB(activeLow = true))
-    trstn_sync.io.clock := clock
-    trstn_sync.io.areset_in := io.jtag.TRSTn.get
-    jtag.tapio.TRSTn.get := trstn_sync.io.areset_sync
+  io.jtag <> jtag.io.tapio
+
+  if (gen_cheaders) {
+    genCHeaders(memory_map,      Paths.get(ch_target_dir, "/a-core.h").toString(), "a_core", false)
+    genCHeaders(gpio.memory_map, Paths.get(ch_target_dir, "/acore-gpio.h").toString(), "gpio", false)
+    genCHeaders(uart.memory_map, Paths.get(ch_target_dir, "/acore-uart.h").toString(), "uart", false)
   }
 
 }

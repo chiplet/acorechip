@@ -22,7 +22,7 @@ import java.nio.file.Paths
 import scala.collection.immutable.ListMap
 
 /** IO definitions for ACoreChip */
-class ACoreChipIO(hasTRSTn: Boolean = false, 
+class ACoreChipIO(hasTRSTn: Boolean = false,
                   enable_debug: Boolean = false,
                   tx_en: Boolean = false,
                   rx_en: Boolean = false
@@ -72,7 +72,7 @@ class ACoreChip(
   //=========================================== Chip modules ===========================================
 
   val jtag              = Module(new JTAGDebug(jtag_config, config))
-  val core              = Module(new ACoreBase(config=config, enable_rvfi=false))
+  val core              = Module(new ACoreBaseAXI4LWrapper(config=config, enable_rvfi=false))
   val progmem           = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.progmem_depth-2, if_type="dual-port"))
   val ram               = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.datamem_depth-2, if_type="dual-port"))
   val gpio              = Module(new AXI4LGPIO(addr_width=config.addr_width, data_width=config.data_width, withSync=true))
@@ -114,7 +114,7 @@ class ACoreChip(
       val dma_name: String = {
         if (i == 0) "AXI4LDMA"
         else s"AXI4LDMA_$i"
-      } 
+      }
       extra_memory_map = extra_memory_map :+ (MemoryRange(begin=config.memory_bus.extra_slaves.dma_controllers(i).address,
                                       depth = 6, name=dma_name))
       dma.clk_rst := clk_rst
@@ -127,10 +127,10 @@ class ACoreChip(
   // Construct the final crossbar memory map
   val memory_map: Seq[MemoryRange] = default_memory_map ++ extra_memory_map
 
-  //================================== Connections between modules ==================================== 
-  
+  //================================== Connections between modules ====================================
+
   interconnect.clk_rst := clk_rst
-  
+
   // Connect axi4l masters to crossbar
   jtag.axi4l      <> interconnect.slave_ports(0)
   core.io.dmem    <> interconnect.slave_ports(1)
@@ -207,7 +207,7 @@ class ACoreChip(
   }
 
 
-  //================================= Connections to external world =================================== 
+  //================================= Connections to external world ===================================
 
   // gpio
   io.gpo := gpio.io.out_vec
@@ -222,7 +222,7 @@ class ACoreChip(
     io.debug.get.instruction_text := core.io.debug.get.instruction_text
   }
 
-  // JTAG TAP  
+  // JTAG TAP
   io.jtag <> jtag.io.tapio
 
   if (gen_cheaders) {
@@ -257,7 +257,7 @@ object ACoreChip extends App with a_core_common.OptionParser {
   val core_config: ACoreConfig = ACoreConfig.loadFromFile(core_config_file)
 
   val isa_string = options("-isa_string")
-  
+
   if (isa_string != "") {
     core_config.extension_set = ACoreConfig.parseExtensionSet(isa_string)
   }
@@ -287,4 +287,3 @@ object ACoreChip extends App with a_core_common.OptionParser {
   )))
   (new ChiselStage).execute(arguments.toArray, annos)
 }
-

@@ -72,7 +72,7 @@ class ACoreChip(
   //=========================================== Chip modules ===========================================
 
   val jtag              = Module(new JTAGDebug(jtag_config, config))
-  val core              = Module(new ACoreBaseAXI4LWrapper(config=config, enable_rvfi=false))
+  val core              = Module(new ACoreBaseAXI4LWrapper(config=config, enable_rvfi=false, with_assertions=false))
   val progmem           = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.progmem_depth-2, if_type="dual-port"))
   val ram               = Module(new AXI4LSRAM(addr_width=config.addr_width, data_width=config.data_width, mem_depth=config.datamem_depth-2, if_type="dual-port"))
   val gpio              = Module(new AXI4LGPIO(addr_width=config.addr_width, data_width=config.data_width, withSync=true))

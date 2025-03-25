@@ -45,24 +45,29 @@ class JTAGDebug(jtag_config: JtagConfig, core_config: ACoreConfig) extends Modul
   val writeDataHolder = RegEnable(jtag.tdrio.out(databus_iface_write_data.ir), syncedWen.asBool)
   // Store read data when it is valid
   val readDataHolder  = RegEnable(axi4l_if.io.core.read.data.bits, axi4l_if.io.core.read.data.valid)
-  // Synchronize read valid to JTAG clock domain
-  val syncedRValid    = withClock (io.tapio.TCK) { ShiftRegister(axi4l_if.io.core.read.data.valid, 3) }
   // Synchronize read data to JTAG clock domain using synchronized read valid signal
-  val readDataSync    = withClock (io.tapio.TCK) { RegEnable(readDataHolder, syncedRValid) }
+  val readDataSync    = withClock (io.tapio.TCK) { RegNext(readDataHolder) }
 
   // Req cannot be deasserted before gnt - these ensure that won't happen
   val wReqHolder = RegInit(false.B)
   val rReqHolder = RegInit(false.B)
 
-  when (axi4l_if.io.core.write.req && !axi4l_if.io.core.write.gnt) {
+  def rising(signal: Bool): Bool = {
+    val signalReg = RegNext(next=signal, init=false.B)
+    signal && !signalReg
+  }
+
+  when (rising(syncedWen.orR)) {
     wReqHolder := true.B
-  } .elsewhen(axi4l_if.io.core.write.req && axi4l_if.io.core.write.gnt) {
+  }
+  when(axi4l_if.io.core.write.req && axi4l_if.io.core.write.gnt) {
     wReqHolder := false.B
   }
 
-  when (axi4l_if.io.core.read.req && !axi4l_if.io.core.read.gnt) {
+  when (rising(syncedRen.orR)) {
     rReqHolder := true.B
-  } .elsewhen(axi4l_if.io.core.read.req && axi4l_if.io.core.read.gnt) {
+  }
+  when(axi4l_if.io.core.read.req && axi4l_if.io.core.read.gnt) {
     rReqHolder := false.B
   }
 
@@ -70,8 +75,8 @@ class JTAGDebug(jtag_config: JtagConfig, core_config: ACoreConfig) extends Modul
   axi4l_if.io.clk_rst.ARESETn := !reset.asBool
   axi4l_if.io.core.read.addr  := addrHolder
   axi4l_if.io.core.write.addr := addrHolder
-  axi4l_if.io.core.read.req   := RegNext(syncedRen).orR || rReqHolder
-  axi4l_if.io.core.write.req  := RegNext(syncedWen).orR || wReqHolder
+  axi4l_if.io.core.read.req   := rReqHolder
+  axi4l_if.io.core.write.req  := wReqHolder
   axi4l_if.io.core.write.data := writeDataHolder
   axi4l_if.io.core.write.mask := "hF".U
 

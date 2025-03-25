@@ -45,7 +45,7 @@ class JTAGDebug(jtag_config: JtagConfig, core_config: ACoreConfig) extends Modul
   val writeDataHolder = RegEnable(jtag.tdrio.out(databus_iface_write_data.ir), syncedWen.asBool)
   // Store read data when it is valid
   val readDataHolder  = RegEnable(axi4l_if.io.core.read.data.bits, axi4l_if.io.core.read.data.valid)
-  // Synchronize read data to JTAG clock domain using synchronized read valid signal
+  // Synchronize read data to JTAG clock domain
   val readDataSync    = withClock (io.tapio.TCK) { RegNext(readDataHolder) }
 
   // Req cannot be deasserted before gnt - these ensure that won't happen

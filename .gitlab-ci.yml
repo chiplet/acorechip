@@ -3,18 +3,21 @@ default:
   before_script:
     - git config --global url."https://github.com/".insteadOf "git@github.com:"
     - git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
-    - git clone https://gitlab.com/a-core/a-core_chisel/ci-chisel-common.git
-    - ./init_submodules.sh
 
-include:
-  - project: a-core/a-core_chisel/ci-chisel-common
-    file:
-      - /jobs/sanity_checks.yml
-      - /jobs/publish_docs.yml
+pages:
+  script:
+    - ./ci/build-scaladoc-docs.sh
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      when: always
 
 test-build:
   stage: test
   script:
+    - ./init_submodules.sh
     - ./ci/build-extension-combinations.py
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'

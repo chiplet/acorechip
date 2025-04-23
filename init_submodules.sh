@@ -26,10 +26,6 @@ git submodule update --init
 # Recursively init submodules
 # a_core_base_chisel must be first as it also builds a_core_common
 SUBMODULES="\
-    ACoreBase \
-    JTAG \
-    icache \
-    asyncfifo \
     "
 for module in $SUBMODULES; do
     cd ${DIR}/${module}

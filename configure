@@ -71,15 +71,13 @@ TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 SBT=sbt -J-Xmx16G -J-Xss8M
 
 # Default parameters
-core_config ?= ci/core-default.yml
+acorechip_config ?= ci/acorechip-default.yml
 jtag_config ?= ci/jtag-default.yml
 gen_cheaders ?= false
-isa_string ?= ""
 cheaders_target_dir ?= ${VERILOGPATH}/include
 
 MAINPARAMS = \\
-            -core_config \$(core_config) \\
-            -isa_string \$(isa_string) \\
+            -acorechip_config \$(acorechip_config) \\
             -jtag_config \$(jtag_config) \\
             -gen_cheaders \$(gen_cheaders) \\
             -cheaders_target_dir \$(cheaders_target_dir)

@@ -3,19 +3,24 @@ package acorechip.config
 import acoreblocks.common._
 
 /** Cache configuration class.
-  * 
   *
-  * @param tag_memory_type Tag memory type
-  * @param cache_memory_type Cache memory type
-  * @param depth Number of cache lines
-  * @param line_depth Number of words in a cache line
-  * @param option Cache option (ALWAYS_ON, NONE, DYNAMIC)
-  * @param write_policy Cache write policy
+  * @param tag_memory_type
+  *   Tag memory type
+  * @param cache_memory_type
+  *   Cache memory type
+  * @param depth
+  *   Number of cache lines
+  * @param line_depth
+  *   Number of words in a cache line
+  * @param option
+  *   Cache option (ALWAYS_ON, NONE, DYNAMIC)
+  * @param write_policy
+  *   Cache write policy
   *
-  * @note  All fields are var's, so that they can be easily modified
-  *        before providing the config as an input parameter for a class.
-  *        However, the require-checks are done only during initialization, so
-  *        it is recommended that the fields are modified only in tests.
+  * @note
+  *   All fields are var's, so that they can be easily modified before providing the config as an input parameter for a
+  *   class. However, the require-checks are done only during initialization, so it is recommended that the fields are
+  *   modified only in tests.
   */
 case class CacheConfig(
     var tag_memory_type: MemoryType = MemoryType.ASYNC,
@@ -57,7 +62,7 @@ case class CacheConfig(
     )
   }
 
-  override def toString(): String = 
+  override def toString(): String =
     s"""|CacheConfig (
         |  tag_memory_type   = $tag_memory_type,
         |  cache_memory_type = $cache_memory_type,
@@ -66,5 +71,5 @@ case class CacheConfig(
         |  option            = $option,
         |  write_policy      = $write_policy
         |)""".stripMargin
-}
 
+}

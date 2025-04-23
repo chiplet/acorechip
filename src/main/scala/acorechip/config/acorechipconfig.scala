@@ -19,7 +19,7 @@ case class ACoreChipConfig(
     var core_config: ACoreConfig,
     var progmem_depth: Int,
     var datamem_depth: Int,
-    var memory_bus: MemoryBusConfig = MemoryBusConfig(),
+    var memory_bus: MemoryBusConfig = MemoryBusConfig()
 ) {
 
   validate()
@@ -31,7 +31,6 @@ case class ACoreChipConfig(
     memory_bus.validate()
   }
 
-  
   override def toString(): String =
     s"""|ACoreChipConfig (
         |  progmem_depth = $progmem_depth,
@@ -39,7 +38,7 @@ case class ACoreChipConfig(
         |  core_config   = ${ConfigHelpers.indent(2, core_config.toString)},
         |  memory_bus    = ${ConfigHelpers.indent(2, memory_bus.toString)},
         |)""".stripMargin
-      
+
   /** How many masters are in the memory bus */
   def n_masters: Int = {
     var n = 1 // A-Core is one master by default
@@ -53,20 +52,22 @@ case class ACoreChipConfig(
 }
 
 object ACoreChipConfig {
+
   def default: ACoreChipConfig = {
     ACoreChipConfig(
       core_config = ACoreConfig.default,
       progmem_depth = 16,
       datamem_depth = 16,
-      memory_bus = MemoryBusConfig(),
+      memory_bus = MemoryBusConfig()
     )
   }
 
-  /**
-    * Create ACoreChipConfig from a config file.
+  /** Create ACoreChipConfig from a config file.
     *
-    * @param filename .conf file
-    * @return ACoreChipConfig
+    * @param filename
+    *   .conf file
+    * @return
+    *   ACoreChipConfig
     */
   def loadFromFile(filename: String): ACoreChipConfig = {
 
@@ -90,28 +91,37 @@ object ACoreChipConfig {
 
     // Again, ensures that there is no name format change from YAML to scala
     // Sadly, this needs to be defined for each config class separately
-    implicit val chipProdHint: ProductHint[ACoreChipConfig] = ProductHint[ACoreChipConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val coreProdHint: ProductHint[ACoreConfig] = ProductHint[ACoreConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val memBusProdHint: ProductHint[MemoryBusConfig] = ProductHint[MemoryBusConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val exMasProdHint: ProductHint[ExtraMastersConfig] = ProductHint[ExtraMastersConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val exSlavProdHint: ProductHint[ExtraSlavesConfig] = ProductHint[ExtraSlavesConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val dmaConfProdHint: ProductHint[DMAConfig] = ProductHint[DMAConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val dmaContrProdHint: ProductHint[DMAControllerConfig] = ProductHint[DMAControllerConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val cacheProdHint: ProductHint[CacheConfig] = ProductHint[CacheConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val chipProdHint: ProductHint[ACoreChipConfig] =
+      ProductHint[ACoreChipConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val coreProdHint: ProductHint[ACoreConfig] =
+      ProductHint[ACoreConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val memBusProdHint: ProductHint[MemoryBusConfig] =
+      ProductHint[MemoryBusConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val exMasProdHint: ProductHint[ExtraMastersConfig] =
+      ProductHint[ExtraMastersConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val exSlavProdHint: ProductHint[ExtraSlavesConfig] =
+      ProductHint[ExtraSlavesConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val dmaConfProdHint: ProductHint[DMAConfig] =
+      ProductHint[DMAConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val dmaContrProdHint: ProductHint[DMAControllerConfig] =
+      ProductHint[DMAControllerConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val cacheProdHint: ProductHint[CacheConfig] =
+      ProductHint[CacheConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
 
     val source = YamlConfigSource.file(filename)
     val config = source.loadOrThrow[ACoreChipConfig]
     config
   }
+
 }
 
-/**
-  * Extra masters configuration
+/** Extra masters configuration
   *
-  * @param dmas DMA configuration
+  * @param dmas
+  *   DMA configuration
   */
 case class ExtraMastersConfig(
-  var dmas: Seq[DMAConfig] = Seq(DMAConfig())
+    var dmas: Seq[DMAConfig] = Seq(DMAConfig())
 ) {
 
   def validate() = {
@@ -119,59 +129,61 @@ case class ExtraMastersConfig(
   }
 
   override def toString(): String = {
-    ("|ExtraMastersConfig (\n" +
-        {
-          var body = ""
-          for ((dma, i) <- dmas.zipWithIndex) {
-            if (dma.use) {
-              body += s"|  dma_$i = " + ConfigHelpers.indent(2, dma.toString()) + ",\n"
-            }
-          }
-          body += "|)"
-          body
+    ("|ExtraMastersConfig (\n" + {
+      var body = ""
+      for ((dma, i) <- dmas.zipWithIndex) {
+        if (dma.use) {
+          body += s"|  dma_$i = " + ConfigHelpers.indent(2, dma.toString()) + ",\n"
         }
-    ).stripMargin
+      }
+      body += "|)"
+      body
+    }).stripMargin
   }
+
 }
 
-/**
-  * Extra slaves configuration
+/** Extra slaves configuration
   *
-  * @param dma_controllers DMA controller configuration
+  * @param dma_controllers
+  *   DMA controller configuration
   */
 case class ExtraSlavesConfig(
-  var dma_controllers: Seq[DMAControllerConfig] = Seq(DMAControllerConfig())
+    var dma_controllers: Seq[DMAControllerConfig] = Seq(DMAControllerConfig())
 ) {
+
   def validate() = {
     dma_controllers.foreach(dma_controller => dma_controller.validate())
   }
+
   override def toString(): String = {
-    ("|ExtraSlavesConfig (\n" +
-        {
-          var body = ""
-          for ((dma_controller, i) <- dma_controllers.zipWithIndex) {
-            if (dma_controller.use) {
-              body += s"|  dma_controller_$i = " + ConfigHelpers.indent(2, dma_controller.toString()) + ",\n"
-            }
-          }
-          body += "|)"
-          body
+    ("|ExtraSlavesConfig (\n" + {
+      var body = ""
+      for ((dma_controller, i) <- dma_controllers.zipWithIndex) {
+        if (dma_controller.use) {
+          body += s"|  dma_controller_$i = " + ConfigHelpers.indent(2, dma_controller.toString()) + ",\n"
         }
-    ).stripMargin
+      }
+      body += "|)"
+      body
+    }).stripMargin
   }
+
 }
 
-/**
-  * DMA Configuration
+/** DMA Configuration
   *
-  * @param use Use DMA
-  * @param fifo_depth Internal FIFO depth (>=1)
-  * @param increment_depth How many bits the increment includes. Maximum increment is 2^increment_depth.
+  * @param use
+  *   Use DMA
+  * @param fifo_depth
+  *   Internal FIFO depth (>=1)
+  * @param increment_depth
+  *   How many bits the increment includes. Maximum increment is 2^increment_depth.
   */
 case class DMAConfig(
-  var use: Boolean = false,
-  var fifo_depth: Int = 1,
-  var increment_depth: Int = 4
+    var use: Boolean = false,
+    var fifo_depth: Int = 1,
+    var increment_depth: Int = 4
 ) {
 
   def validate() = {
@@ -181,23 +193,25 @@ case class DMAConfig(
     }
   }
 
-  override def toString(): String = 
+  override def toString(): String =
     s"""|DMAConfig (
         |  use = $use,
         |  fifo_depth = $fifo_depth,
         |  increment_depth = $increment_depth,
         |)""".stripMargin
+
 }
 
-/**
-  * DMA Controller configuration
+/** DMA Controller configuration
   *
-  * @param use Use DMA controller
-  * @param address Slave address for DMA controller
+  * @param use
+  *   Use DMA controller
+  * @param address
+  *   Slave address for DMA controller
   */
 case class DMAControllerConfig(
-  var use: Boolean = false,
-  var address: String = "h3000_2000"
+    var use: Boolean = false,
+    var address: String = "h3000_2000"
 ) {
 
   def validate() = {
@@ -206,41 +220,47 @@ case class DMAControllerConfig(
     }
   }
 
-  override def toString(): String = 
+  override def toString(): String =
     s"""|DMAControllerConfig (
         |  use = $use,
         |  address = $address,
         |)""".stripMargin
+
 }
 
-/**
-  * Memory bus configuration
+/** Memory bus configuration
   *
-  * @param extra_masters Define extra masters
-  * @param extra_slaves Define extra slaves
+  * @param extra_masters
+  *   Define extra masters
+  * @param extra_slaves
+  *   Define extra slaves
   */
 case class MemoryBusConfig(
-  var extra_masters: ExtraMastersConfig = ExtraMastersConfig(),
-  var extra_slaves: ExtraSlavesConfig = ExtraSlavesConfig()
+    var extra_masters: ExtraMastersConfig = ExtraMastersConfig(),
+    var extra_slaves: ExtraSlavesConfig = ExtraSlavesConfig()
 ) {
 
   def validate() = {
-    require(extra_masters.dmas.size == extra_slaves.dma_controllers.size,
-            "You need to define the same number of DMAs and DMA Controllers")
+    require(
+      extra_masters.dmas.size == extra_slaves.dma_controllers.size,
+      "You need to define the same number of DMAs and DMA Controllers"
+    )
     for ((dma, dma_controller) <- extra_masters.dmas.zip(extra_slaves.dma_controllers)) {
       if (dma.use || dma_controller.use) {
-        require(dma.use && dma_controller.use,
-                "You need to define DMA Controller if DMA has been defined, and vice versa")
+        require(
+          dma.use && dma_controller.use,
+          "You need to define DMA Controller if DMA has been defined, and vice versa"
+        )
       }
     }
     extra_masters.validate()
     extra_slaves.validate()
   }
 
-  override def toString(): String = 
+  override def toString(): String =
     s"""|MemoryBusConfig (
         |  extra_masters = ${ConfigHelpers.indent(2, extra_masters.toString)},
         |  extra_slaves = ${ConfigHelpers.indent(2, extra_slaves.toString)},
         |)""".stripMargin
-}
 
+}

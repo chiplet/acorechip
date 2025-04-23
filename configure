@@ -168,5 +168,29 @@ help:
 doc:
 	sbt doc
 EOF
-##################Hereafter some files you should not need to modify ################################
 
+########################## Install Client-Side Git Hooks #################################
+
+HOOKSDIR=`git rev-parse --show-toplevel`/.git/hooks
+CURRENTFILE=${HOOKSDIR}/pre-commit
+
+if ! [[ $CI == "true" ]]; then
+	echo "Installing pre-commit hook to ${CURRENTFILE}"
+	cat <<EOF > ${CURRENTFILE}
+#!/bin/bash
+
+echo "[pre-commit hook] sbt scalafmtCheckAll"
+
+if ! sbt scalafmtCheckAll;
+then
+	echo
+	echo "ERROR: Inconsistent scala code formatting."
+	echo "Format all scala sources with the following command before committing:"
+	echo
+	echo "sbt scalafmtAll"
+	echo
+	exit 1
+fi
+EOF
+	chmod +x ${CURRENTFILE}
+fi

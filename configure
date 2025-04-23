@@ -179,9 +179,11 @@ if ! [[ $CI == "true" ]]; then
 	cat <<EOF > ${CURRENTFILE}
 #!/bin/bash
 
-echo "[pre-commit hook] sbt scalafmtCheckAll"
+# For some reason scalafmtCheckAll requires a clean repository or it might otherwise miss
+# some files. Run sbt clean before format check to ensure consisten results with CI.
+echo "[pre-commit hook] sbt 'clean; scalafmtCheckAll'"
 
-if ! sbt scalafmtCheckAll;
+if ! sbt 'clean; scalafmtCheckAll'
 then
 	echo
 	echo "ERROR: Inconsistent scala code formatting."

@@ -10,6 +10,7 @@ include:
   - project: a-core/a-core_chisel/ci-chisel-common
     file:
       - /jobs/sanity_checks.yml
+      - /jobs/lint_scala.yml
       - /jobs/publish_docs.yml
 
 test-build:

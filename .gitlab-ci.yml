@@ -21,3 +21,14 @@ test-build:
     - if: '$CI_COMMIT_BRANCH == "master" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       when: always
     - when: manual
+
+test-chiseltest:
+  stage: test
+  script:
+    - ./init_submodules.sh
+    - ./configure
+    - sbt test
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    - when: manual

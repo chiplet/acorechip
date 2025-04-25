@@ -1,17 +1,11 @@
 core_config:
-  isa_string: "rv32i"
+  isa_string: "rv32im"
   data_width: 32
   addr_width: 32
-  bus_type: "AXI4L"
   pc_init: "h1000"
-  debug: true
-  dCache:
-    tag_memory_type: "ASYNC"
-    cache_memory_type: "SYNC"
-    depth: 128
-    line_depth: 4
-    option: "NONE"
-    write_policy: "WRITE_THROUGH"
+  perf_monitors:
+    hpm_counters: [3, 6]
+  debug: false
 progmem_depth: 16
 datamem_depth: 16
 memory_bus:

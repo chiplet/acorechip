@@ -179,19 +179,23 @@ if ! [[ $CI == "true" ]]; then
 	cat <<EOF > ${CURRENTFILE}
 #!/bin/bash
 
-# For some reason scalafmtCheckAll requires a clean repository or it might otherwise miss
-# some files. Run sbt clean before format check to ensure consisten results with CI.
-echo "[pre-commit hook] sbt 'clean; scalafmtCheckAll'"
-
-if ! sbt 'clean; scalafmtCheckAll'
+# Only check code formatting if changes to scala files have been staged for commit, because
+# otherwise we have to wait for sbt JVM startup even when no scala sources have been changed.
+if git diff --name-only --cached | grep '\.scala' &>/dev/null
 then
-	echo
-	echo "ERROR: Inconsistent scala code formatting."
-	echo "Format all scala sources with the following command before committing:"
-	echo
-	echo "sbt scalafmtAll"
-	echo
-	exit 1
+    # For some reason scalafmtCheckAll requires a clean repository or it might otherwise miss
+    # some files. Run sbt clean before format check to ensure consisten results with CI.
+    echo "[pre-commit hook] sbt 'clean; scalafmtCheckAll'"
+    if ! sbt 'clean; scalafmtCheckAll'
+    then
+        echo
+        echo "ERROR: Inconsistent scala code formatting."
+        echo "Format all scala sources with the following command before committing:"
+        echo
+        echo "sbt scalafmtAll"
+        echo
+        exit 1
+    fi
 fi
 EOF
 	chmod +x ${CURRENTFILE}

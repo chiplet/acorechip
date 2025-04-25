@@ -3,7 +3,6 @@ package acorechip.config
 import chisel3._
 import chisel3.experimental._
 import chisel3.util._
-import acoreblocks.acorebase.config._
 import pureconfig._
 import pureconfig.generic.auto._
 import pureconfig.generic.semiauto._
@@ -12,6 +11,7 @@ import pureconfig.module.yaml._
 
 import acoreblocks.common._
 import acoreblocks.acorebase._
+import acoreblocks.acorebase.config._
 import BusType._
 import MemoryType._
 
@@ -74,27 +74,22 @@ object ACoreChipConfig {
     // Enums (implemented with sealed traits) require their convert functions
     // defined like this
     // ConfigFieldMapping ensures that there is no name format change from YAML to scala
-    implicit val memoryTypeConvert: ConfigReader[MemoryType] =
-      deriveEnumerationReader[MemoryType](
-        ConfigFieldMapping(SnakeCase, SnakeCase)
-      )
-    implicit val cacheOptionConvert: ConfigReader[CacheOption] =
-      deriveEnumerationReader[CacheOption](
-        ConfigFieldMapping(SnakeCase, SnakeCase)
-      )
-    implicit val writePolicyConvert: ConfigReader[WritePolicy] =
-      deriveEnumerationReader[WritePolicy](
-        ConfigFieldMapping(SnakeCase, SnakeCase)
-      )
-    implicit val busTypeConvert: ConfigReader[BusType] =
-      deriveEnumerationReader[BusType](ConfigFieldMapping(SnakeCase, SnakeCase))
+    // implicit val busTypeConvert: ConfigReader[BusType] =
+    //   deriveEnumerationReader[BusType](ConfigFieldMapping(SnakeCase, SnakeCase))
 
     // Again, ensures that there is no name format change from YAML to scala
     // Sadly, this needs to be defined for each config class separately
+    // ACoreChipConfig
     implicit val chipProdHint: ProductHint[ACoreChipConfig] =
       ProductHint[ACoreChipConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    // - ACoreConfig
     implicit val coreProdHint: ProductHint[ACoreConfig] =
       ProductHint[ACoreConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val perfProdHint: ProductHint[PerfMonitorConfig] =
+      ProductHint[PerfMonitorConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
+    implicit val extensionSetReader: ConfigReader[Set[ISAExtension]] =
+      ConfigReader[String].map(ConfigHelpers.parseExtensionSet(_))
+    // - MemoryBusConfig
     implicit val memBusProdHint: ProductHint[MemoryBusConfig] =
       ProductHint[MemoryBusConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
     implicit val exMasProdHint: ProductHint[ExtraMastersConfig] =
@@ -105,8 +100,6 @@ object ACoreChipConfig {
       ProductHint[DMAConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
     implicit val dmaContrProdHint: ProductHint[DMAControllerConfig] =
       ProductHint[DMAControllerConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
-    implicit val cacheProdHint: ProductHint[CacheConfig] =
-      ProductHint[CacheConfig](ConfigFieldMapping(SnakeCase, SnakeCase))
 
     val source = YamlConfigSource.file(filename)
     val config = source.loadOrThrow[ACoreChipConfig]

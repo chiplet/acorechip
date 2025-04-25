@@ -324,7 +324,7 @@ object ACoreChip extends App with acoreblocks.common.OptionParser {
 
   // val isa_string = options("-isa_string")
   // if (isa_string != "") {
-  //   core_config.extension_set = ACoreConfig.parseExtensionSet(isa_string)
+  //   core_config.isa_string = ACoreConfig.parseExtensionSet(isa_string)
   // }
 
   acorechip_config.validate()

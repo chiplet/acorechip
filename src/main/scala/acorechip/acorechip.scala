@@ -299,7 +299,7 @@ class ACoreChip(
 }
 
 /** This gives you verilog */
-object ACoreChip extends App with acoreblocks.common.OptionParser {
+object ACoreChip extends App with genericblocks.util.OptionParser {
 
   // Parse command-line arguments
   val default_opts: Map[String, String] = Map(

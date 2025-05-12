@@ -84,10 +84,9 @@ class ACoreChip(
 
   val jtag_debug = Module(new JtagDebug(jtag_config, addr_width = 32, data_width = 32))
 
-  val core = Module(new ACoreBaseAXI4LWrapper(
+  val core = Module(new ACoreBase(
     config = acorechip_config.core_config,
-    enable_rvfi = false,
-    with_assertions = false
+    enable_rvfi = false
   ))
 
   val progmem = Module(new AXI4LSRAM(
@@ -124,25 +123,32 @@ class ACoreChip(
   ))
 
   // Arbiter to arbitrate progmem access between instruction fetch and crossbar
-  val progmemArb = Module(new AXI4LMasterArbiter(
-    2,
-    acorechip_config.core_config.addr_width,
-    acorechip_config.core_config.data_width,
-    "round-robin"
-  ))
+  /* val progmemArb = Module(new AXI4LMasterArbiter( 2, acorechip_config.core_config.addr_width,
+   * acorechip_config.core_config.data_width, "round-robin" )) */
 
   // Cut to combinational path (crossbar -> progmem) to improve timing
-  val progmemCut =
-    Module(new AXI4LCut(acorechip_config.core_config.addr_width, acorechip_config.core_config.data_width))
-
+  /* val progmemCut =
+   * Module(new AXI4LCut(acorechip_config.core_config.addr_width, acorechip_config.core_config.data_width)) */
   // lazy val because we define memory_map later
   lazy val interconnect = Module(new AXI4LXBar(
     addr_width = 32,
     data_width = 32,
-    n_masters = (acorechip_config.n_masters + 1),
+    n_masters = (acorechip_config.n_masters + 2),
     memory_map,
     arb_type = "round-robin"
   ))
+
+  val dmemConv = Module(
+    new OBItoAXI4L(
+      acorechip_config.core_config.addr_width,
+      acorechip_config.core_config.data_width,
+      core.dMemObiConifg,
+      4,
+      with_assertions = false
+    )
+  )
+
+  dmemConv.io.obi <> core.io.dmem
 
   // Memory map for AXI4L Crossbar
   // errorSlave must be index 0
@@ -208,18 +214,18 @@ class ACoreChip(
 
   // Connect axi4l masters to crossbar
   jtag_debug.axi4l <> interconnect.slave_ports(0)
-  core.io.dmem <> interconnect.slave_ports(1)
+  dmemConv.io.axi4l <> interconnect.slave_ports(1)
 
   for ((module, i) <- master_list.zipWithIndex) {
     interconnect.slave_ports(i + 2) <> module.io.axi4l
     module.clk_rst := clk_rst
   }
 
-  progmemArb.slave_ports(0) <> progmemCut.master_port
+  // progmemArb.slave_ports(0) <> progmemCut.master_port
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
-  interconnect.master_ports(1) <> progmemCut.slave_port
+  interconnect.master_ports(1) <> progmem.slave_port
   interconnect.master_ports(2) <> ram.slave_port
   interconnect.master_ports(3) <> gpio.slave_port
   interconnect.master_ports(4) <> uart.slave_port
@@ -231,8 +237,8 @@ class ACoreChip(
 
   // Connect clocks and resets
   errorSlave.clk_rst := clk_rst
-  progmemArb.clk_rst := clk_rst
-  progmemCut.clk_rst := clk_rst
+  // progmemArb.clk_rst := clk_rst
+  // progmemCut.clk_rst := clk_rst
   progmem.clk_rst    := clk_rst
   ram.clk_rst        := clk_rst
   gpio.clk_rst       := clk_rst
@@ -242,26 +248,33 @@ class ACoreChip(
   jtag_debug.io.tdrio.in := DontCare
   core.io.core_en        := jtag_debug.io.tdrio.out(jtag_config.tdrs.find(_.name == "core_en").get.ir)
 
-  progmem.slave_port <> progmemArb.master_port
-  core.io.ifetch <> progmemArb.slave_ports(1)
+  // progmem.slave_port <> progmemArb.master_port
+  // core.io.ifetch <> progmemArb.slave_ports(1)
   // Convert to local address
   // Can we get rid of this?
-  progmemArb.slave_ports(1).AR.bits.ADDR := core.io.ifetch.AR.bits.ADDR - acorechip_config.core_config.pc_init.U
+  // progmemArb.slave_ports(1).AR.bits.ADDR := core.io.ifetch.AR.bits.ADDR - acorechip_config.core_config.pc_init.U
 
-  val use_icache = false
+  val use_icache = true
 
   if (use_icache) {
-    /* TODO - modify icache to use AXI4L input val icacheConfig = ICacheConfig( fetch_addr_width = 32, fetch_data_width
-     * = 32, refill_data_width = 32, nb_ways = 4, cache_size = 4096, cache_line = 4 ) val icache = Module(new
-     * ICache(icacheConfig)) core.io.ifetch.rdata_valid := icache.io.fetch_rvalid_o core.io.ifetch.rdata :=
-     * icache.io.fetch_rdata_o core.io.ifetch.gnt := icache.io.fetch_gnt_o core.io.ifetch.fault :=
-     * icache.io.fetch_fault_o
-     *
-     * icache.io.fetch_addr_i := core.io.ifetch.raddr icache.io.fetch_req_i := core.io.ifetch.req
-     *
-     * icache.io.refill_gnt_i := progmem.io.mem_gnt icache.io.refill_rvalid_i := progmem.io.mem_rdata_valid
-     * icache.io.refill_rdata_i := progmem.io.mem_rdata icache.io.refill_fault_i := progmem.io.fault
-     * progmem.io.mem_raddr := icache.io.refill_addr_o progmem.io.mem_req := icache.io.refill_req_o */
+    // TODO - modify icache to use AXI4L input
+    val icacheConfig = ICacheConfig(
+      fetch_addr_width = 32,
+      fetch_data_width = 32,
+      refill_data_width = 32,
+      nb_ways = 4,
+      cache_size = 4096,
+      cache_line = 4
+    )
+    val icache = Module(new ICache(icacheConfig))
+    /* core.io.ifetch.rdata_valid := icache.io.fetch_rvalid_o core.io.ifetch.rdata := icache.io.fetch_rdata_o
+     * core.io.ifetch.gnt := icache.io.fetch_gnt_o core.io.ifetch.fault := icache.io.fetch_fault_o
+     * icache.io.fetch_addr_i := core.io.ifetch.raddr icache.io.fetch_req_i := core.io.ifetch.req icache.io.refill_gnt_i
+     * := progmem.io.mem_gnt icache.io.refill_rvalid_i := progmem.io.mem_rdata_valid icache.io.refill_rdata_i :=
+     * progmem.io.mem_rdata icache.io.refill_fault_i := progmem.io.fault progmem.io.mem_raddr := icache.io.refill_addr_o
+     * progmem.io.mem_req := icache.io.refill_req_o */
+    icache.io.refill <> interconnect.slave_ports(2 + master_list.size)
+    icache.io.fetch <> core.io.ifetch
   } else {
     // core.io.ifetch.rdata_valid := progmem.io.mem_rdata_valid
     // core.io.ifetch.rdata       := progmem.io.mem_rdata

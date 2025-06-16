@@ -32,6 +32,7 @@ lazy val acorechip = (project in file("."))
   )
   .dependsOn(
     RootProject(uri("https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#e461b7dfbdc36fae4465d461b26bbec830a9f966"))
+    // RootProject(file("/home/pro/a-core/akorsman/acoreblocks")) // for local development!
   )
 
 // Parse the version of a submodle from the git submodule status

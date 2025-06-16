@@ -22,6 +22,7 @@ import acorechip.config._
 
 import java.nio.file.Paths
 import scala.collection.immutable.ListMap
+import acoreblocks.intctrl.AXI4LTimerIPI
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(
@@ -118,6 +119,15 @@ class ACoreChip(
     tx_fifo_depth = 8
   ))
 
+  val int_ctrl = Module(new AXI4LTimerIPI(
+    addr_width = acorechip_config.core_config.addr_width,
+    data_width = acorechip_config.core_config.data_width,
+    n_cores = 1
+  ))
+
+  // For now, the RTC is just our system clock
+  int_ctrl.io.rtc := clock
+
   val errorSlave = Module(new AXI4LError(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width
@@ -161,7 +171,8 @@ class ACoreChip(
     ),
     MemoryRange(begin = "h2000_0000", depth = acorechip_config.datamem_depth, mode = MemoryMode.RW, name = "AXI4LSRAM"),
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
-    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART")
+    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
+    MemoryRange(begin = "h3000_3000", depth = 8, mode = MemoryMode.RW, name = "AXI4LTIMERIPI")
   )
 
   // Entries to be added to the crossbar memory map
@@ -210,6 +221,10 @@ class ACoreChip(
   jtag_debug.axi4l <> interconnect.slave_ports(0)
   core.io.dmem <> interconnect.slave_ports(1)
 
+  core.io.irq.sw  := int_ctrl.io.ipis(0)
+  core.io.irq.ext := 0.U
+  core.io.irq.tmr := 0.U
+
   for ((module, i) <- master_list.zipWithIndex) {
     interconnect.slave_ports(i + 2) <> module.io.axi4l
     module.clk_rst := clk_rst
@@ -223,9 +238,10 @@ class ACoreChip(
   interconnect.master_ports(2) <> ram.slave_port
   interconnect.master_ports(3) <> gpio.slave_port
   interconnect.master_ports(4) <> uart.slave_port
+  interconnect.master_ports(5) <> int_ctrl.slave_port
 
   for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.master_ports(i + 5) <> module.slave_port
+    interconnect.master_ports(i + 6) <> module.slave_port
     module.clk_rst := clk_rst
   }
 
@@ -237,6 +253,7 @@ class ACoreChip(
   ram.clk_rst        := clk_rst
   gpio.clk_rst       := clk_rst
   uart.clk_rst       := clk_rst
+  int_ctrl.clk_rst   := clk_rst
   jtag_debug.clk_rst := clk_rst
 
   jtag_debug.io.tdrio.in := DontCare
@@ -294,6 +311,7 @@ class ACoreChip(
     genCHeaders(memory_map, Paths.get(ch_target_dir, "/a-core.h").toString(), "a_core", false)
     genCHeaders(gpio.memory_map, Paths.get(ch_target_dir, "/acore-gpio.h").toString(), "gpio", false)
     genCHeaders(uart.memory_map, Paths.get(ch_target_dir, "/acore-uart.h").toString(), "uart", false)
+    genCHeaders(int_ctrl.memory_map, Paths.get(ch_target_dir, "/acore-tmr-irq.h").toString(), "tmr_irq", false)
   }
 
 }

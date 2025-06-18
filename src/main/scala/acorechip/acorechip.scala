@@ -20,6 +20,8 @@ import amba.common._
 import jtag._
 import jtag.config._
 import acorechip.config._
+import genericblocks.asyncqueue._
+import genericblocks.asyncqueue.modules._
 
 import java.nio.file.Paths
 import scala.collection.immutable.ListMap
@@ -224,8 +226,16 @@ class ACoreChip(
 
   jtag_debug.io.tdrio.in := DontCare
 
+  // synchronize core_en to core clock
+  val coreEnableSyncedToClock = AsyncResetSynchronizerShiftReg(
+    in = jtag_debug.io.tdrio.out(jtag_config.tdrs.find(_.name == "core_en").get.ir),
+    sync = 3,
+    init = 0.U,
+    name = Option("cdc_reg")
+  )
+
   for (i <- 0 until acorechip_config.number_of_cores) {
-    core(i).io.core_en := jtag_debug.io.tdrio.out(jtag_config.tdrs.find(_.name == "core_en").get.ir)(i)
+    core(i).io.core_en := coreEnableSyncedToClock(i)
   }
 
   val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>

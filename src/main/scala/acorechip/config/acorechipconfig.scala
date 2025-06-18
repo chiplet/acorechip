@@ -19,6 +19,8 @@ case class ACoreChipConfig(
     var core_config: ACoreConfig,
     var progmem_depth: Int,
     var datamem_depth: Int,
+    var number_of_cores: Int,
+    var icache: Boolean,
     var memory_bus: MemoryBusConfig = MemoryBusConfig()
 ) {
 
@@ -27,21 +29,27 @@ case class ACoreChipConfig(
   def validate(): Unit = {
     require(progmem_depth > 0, "Program memory depth must be larger than 0")
     require(datamem_depth > 0, "Data memory depth must be larger than 0")
+    require(number_of_cores > 0, "Number of cores should be greater than zero")
     core_config.validate()
     memory_bus.validate()
   }
 
   override def toString(): String =
     s"""|ACoreChipConfig (
-        |  progmem_depth = $progmem_depth,
-        |  datamem_depth = $datamem_depth,
-        |  core_config   = ${ConfigHelpers.indent(2, core_config.toString)},
-        |  memory_bus    = ${ConfigHelpers.indent(2, memory_bus.toString)},
+        |  progmem_depth   = $progmem_depth,
+        |  datamem_depth   = $datamem_depth,
+        |  number_of_cores = $number_of_cores,
+        |  icache          = $icache,
+        |  core_config     = ${ConfigHelpers.indent(2, core_config.toString)},
+        |  memory_bus      = ${ConfigHelpers.indent(2, memory_bus.toString)},
         |)""".stripMargin
 
   /** How many masters are in the memory bus */
   def n_masters: Int = {
-    var n = 1 // A-Core is one master by default
+    // Each core requires two slave ports:
+    // - instruction fetch port
+    // - data memory access port
+    var n = 2 * number_of_cores
     // Add DMAs
     for (dma <- memory_bus.extra_masters.dmas) {
       if (dma.use) { n += 1 }
@@ -58,6 +66,8 @@ object ACoreChipConfig {
       core_config = ACoreConfig.default,
       progmem_depth = 16,
       datamem_depth = 16,
+      number_of_cores = 1,
+      icache = false,
       memory_bus = MemoryBusConfig()
     )
   }

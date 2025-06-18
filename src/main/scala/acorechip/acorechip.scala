@@ -2,6 +2,7 @@
 
 // Chisel module ACoreChip
 // Inititally written by Verneri Hirvonen (verneri.hirvonen@aalto.fi), 2021-05-27
+// Modified by Misbah Memon (misbah.memon@aalto.fi), 2025-06-01
 
 package acorechip
 
@@ -84,10 +85,13 @@ class ACoreChip(
 
   val jtag_debug = Module(new JtagDebug(jtag_config, addr_width = 32, data_width = 32))
 
-  val core = Module(new ACoreBase(
-    config = acorechip_config.core_config,
-    enable_rvfi = false
-  ))
+  val core = Seq.tabulate(acorechip_config.number_of_cores) { i =>
+    Module(new ACoreBase(
+      config = acorechip_config.core_config,
+      enable_rvfi = false,
+      hartid = i
+    ))
+  }
 
   val progmem = Module(new AXI4LSRAM(
     addr_width = acorechip_config.core_config.addr_width,
@@ -122,33 +126,14 @@ class ACoreChip(
     data_width = acorechip_config.core_config.data_width
   ))
 
-  // Arbiter to arbitrate progmem access between instruction fetch and crossbar
-  /* val progmemArb = Module(new AXI4LMasterArbiter( 2, acorechip_config.core_config.addr_width,
-   * acorechip_config.core_config.data_width, "round-robin" )) */
-
-  // Cut to combinational path (crossbar -> progmem) to improve timing
-  /* val progmemCut =
-   * Module(new AXI4LCut(acorechip_config.core_config.addr_width, acorechip_config.core_config.data_width)) */
   // lazy val because we define memory_map later
   lazy val interconnect = Module(new AXI4LXBar(
     addr_width = 32,
     data_width = 32,
-    n_masters = (acorechip_config.n_masters + 2),
+    n_masters = acorechip_config.n_masters + 1,
     memory_map,
     arb_type = "round-robin"
   ))
-
-  val dmemConv = Module(
-    new OBItoAXI4L(
-      acorechip_config.core_config.addr_width,
-      acorechip_config.core_config.data_width,
-      core.dMemObiConifg,
-      4,
-      with_assertions = false
-    )
-  )
-
-  dmemConv.io.obi <> core.io.dmem
 
   // Memory map for AXI4L Crossbar
   // errorSlave must be index 0
@@ -212,17 +197,6 @@ class ACoreChip(
 
   interconnect.clk_rst := clk_rst
 
-  // Connect axi4l masters to crossbar
-  jtag_debug.axi4l <> interconnect.slave_ports(0)
-  dmemConv.io.axi4l <> interconnect.slave_ports(1)
-
-  for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.slave_ports(i + 2) <> module.io.axi4l
-    module.clk_rst := clk_rst
-  }
-
-  // progmemArb.slave_ports(0) <> progmemCut.master_port
-
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
   interconnect.master_ports(1) <> progmem.slave_port
@@ -237,27 +211,45 @@ class ACoreChip(
 
   // Connect clocks and resets
   errorSlave.clk_rst := clk_rst
-  // progmemArb.clk_rst := clk_rst
-  // progmemCut.clk_rst := clk_rst
   progmem.clk_rst    := clk_rst
   ram.clk_rst        := clk_rst
   gpio.clk_rst       := clk_rst
   uart.clk_rst       := clk_rst
   jtag_debug.clk_rst := clk_rst
 
+  require(
+    jtag_config.tdrs.find(_.name == "core_en").get.width == acorechip_config.number_of_cores,
+    "core_en TDR must have a control bit for each core"
+  )
+
   jtag_debug.io.tdrio.in := DontCare
-  core.io.core_en        := jtag_debug.io.tdrio.out(jtag_config.tdrs.find(_.name == "core_en").get.ir)
 
-  // progmem.slave_port <> progmemArb.master_port
-  // core.io.ifetch <> progmemArb.slave_ports(1)
-  // Convert to local address
-  // Can we get rid of this?
-  // progmemArb.slave_ports(1).AR.bits.ADDR := core.io.ifetch.AR.bits.ADDR - acorechip_config.core_config.pc_init.U
+  for (i <- 0 until acorechip_config.number_of_cores) {
+    core(i).io.core_en := jtag_debug.io.tdrio.out(jtag_config.tdrs.find(_.name == "core_en").get.ir)(i)
+  }
 
-  val use_icache = true
+  val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>
+    Module(new OBItoAXI4L(
+      acorechip_config.core_config.addr_width,
+      acorechip_config.core_config.data_width,
+      core(i).dMemObiConifg,
+      4,
+      with_assertions = false
+    ))
+  }
 
-  if (use_icache) {
-    // TODO - modify icache to use AXI4L input
+  for (i <- 0 until acorechip_config.number_of_cores) {
+    dmemConv(i).io.obi <> core(i).io.dmem
+  }
+
+  // Connect axi4l masters to crossbar
+  jtag_debug.axi4l <> interconnect.slave_ports(0)
+
+  for (i <- 0 until acorechip_config.number_of_cores) {
+    dmemConv(i).io.axi4l <> interconnect.slave_ports(i + 1)
+  }
+
+  if (acorechip_config.icache) {
     val icacheConfig = ICacheConfig(
       fetch_addr_width = 32,
       fetch_data_width = 32,
@@ -266,22 +258,34 @@ class ACoreChip(
       cache_size = 4096,
       cache_line = 4
     )
-    val icache = Module(new ICache(icacheConfig))
-    /* core.io.ifetch.rdata_valid := icache.io.fetch_rvalid_o core.io.ifetch.rdata := icache.io.fetch_rdata_o
-     * core.io.ifetch.gnt := icache.io.fetch_gnt_o core.io.ifetch.fault := icache.io.fetch_fault_o
-     * icache.io.fetch_addr_i := core.io.ifetch.raddr icache.io.fetch_req_i := core.io.ifetch.req icache.io.refill_gnt_i
-     * := progmem.io.mem_gnt icache.io.refill_rvalid_i := progmem.io.mem_rdata_valid icache.io.refill_rdata_i :=
-     * progmem.io.mem_rdata icache.io.refill_fault_i := progmem.io.fault progmem.io.mem_raddr := icache.io.refill_addr_o
-     * progmem.io.mem_req := icache.io.refill_req_o */
-    icache.io.refill <> interconnect.slave_ports(2 + master_list.size)
-    icache.io.fetch <> core.io.ifetch
+    val icache = Seq.tabulate(acorechip_config.number_of_cores) { i =>
+      Module(new ICache(icacheConfig))
+    }
+    for (i <- 0 until acorechip_config.number_of_cores) {
+      icache(i).io.fetch <> core(i).io.ifetch
+      icache(i).io.refill <> interconnect.slave_ports(i + 1 + acorechip_config.number_of_cores)
+    }
   } else {
-    // core.io.ifetch.rdata_valid := progmem.io.mem_rdata_valid
-    // core.io.ifetch.rdata       := progmem.io.mem_rdata
-    // core.io.ifetch.gnt         := progmem.io.mem_gnt
-    // core.io.ifetch.fault       := progmem.io.fault
-    // progmem.io.mem_raddr       := core.io.ifetch.raddr
-    // progmem.io.mem_req         := core.io.ifetch.req
+    val ifetchConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>
+      Module(new OBItoAXI4L(
+        acorechip_config.core_config.addr_width,
+        acorechip_config.core_config.data_width,
+        core(i).iFetchObiConifg,
+        4,
+        with_assertions = false
+      ))
+    }
+    for (i <- 0 until acorechip_config.number_of_cores) {
+      ifetchConv(i).io.obi <> core(i).io.ifetch
+      ifetchConv(i).io.axi4l <> interconnect.slave_ports(i + 1 + acorechip_config.number_of_cores)
+    }
+  }
+
+  for ((module, i) <- master_list.zipWithIndex) {
+    interconnect.slave_ports(
+      i + acorechip_config.number_of_cores + 1 + acorechip_config.number_of_cores
+    ) <> module.io.axi4l
+    module.clk_rst := clk_rst
   }
 
   // ================================= Connections to external world ===================================
@@ -294,10 +298,12 @@ class ACoreChip(
   io.tx.get  := uart.io.tx
   uart.io.rx := io.rx.getOrElse(true.B)
 
-  io.core_fault := core.io.core_fault
+  // fault goes high if any core fault signal is high
+  io.core_fault := core.map(_.io.core_fault).reduce(_ | _)
 
+  // TODO: Take debug instruction from other cores
   if (acorechip_config.core_config.debug) {
-    io.debug.get.instruction_text := core.io.debug.get.instruction_text
+    io.debug.get.instruction_text := core(0).io.debug.get.instruction_text
   }
 
   // JTAG TAP

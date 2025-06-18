@@ -20,6 +20,7 @@ lazy val acorechip = (project in file("."))
       "edu.berkeley.cs" %% "chisel3" % chiselVersion,
       "edu.berkeley.cs" %% "chiseltest" % "0.5.1",
       "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0",
+      "Chisel-blocks"   %% "acoreblocks" % "3.0.0",
     ),
     scalacOptions ++= Seq(
       "-language:reflectiveCalls",
@@ -29,9 +30,6 @@ lazy val acorechip = (project in file("."))
       "-P:chiselplugin:genBundleElements",
     ),
     addCompilerPlugin("edu.berkeley.cs" % "chisel3-plugin" % chiselVersion cross CrossVersion.full),
-  )
-  .dependsOn(
-    RootProject(uri("https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#fb488b145ce7aa6f94206137212d1d16d84d5817"))
   )
 
 // Parse the version of a submodle from the git submodule status

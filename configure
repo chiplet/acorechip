@@ -71,15 +71,13 @@ TEST_TARGETS = \$(foreach name,\$(MODULES), test_\$(name))
 SBT=sbt -J-Xmx16G -J-Xss8M
 
 # Default parameters
-core_config ?= ../hw_configs/core/rv32im.yml
-jtag_config ?= ../hw_configs/jtag/jtag-config.yml
+acorechip_config ?= ci/acorechip-default.yml
+jtag_config ?= ci/jtag-default.yml
 gen_cheaders ?= false
-isa_string ?= ""
 cheaders_target_dir ?= ${VERILOGPATH}/include
 
 MAINPARAMS = \\
-            -core_config \$(core_config) \\
-            -isa_string \$(isa_string) \\
+            -acorechip_config \$(acorechip_config) \\
             -jtag_config \$(jtag_config) \\
             -gen_cheaders \$(gen_cheaders) \\
             -cheaders_target_dir \$(cheaders_target_dir)
@@ -170,5 +168,35 @@ help:
 doc:
 	sbt doc
 EOF
-##################Hereafter some files you should not need to modify ################################
 
+########################## Install Client-Side Git Hooks #################################
+
+HOOKSDIR=`git rev-parse --git-path hooks`
+CURRENTFILE=${HOOKSDIR}/pre-commit
+
+if ! [[ $CI == "true" ]]; then
+	echo "Installing pre-commit hook to ${CURRENTFILE}"
+	cat <<EOF > ${CURRENTFILE}
+#!/bin/bash
+
+# Only check code formatting if changes to scala files have been staged for commit, because
+# otherwise we have to wait for sbt JVM startup even when no scala sources have been changed.
+if git diff --name-only --cached | grep '\.scala' &>/dev/null
+then
+    # For some reason scalafmtCheckAll requires a clean repository or it might otherwise miss
+    # some files. Run sbt clean before format check to ensure consisten results with CI.
+    echo "[pre-commit hook] sbt 'clean; scalafmtCheckAll'"
+    if ! sbt 'clean; scalafmtCheckAll'
+    then
+        echo
+        echo "ERROR: Inconsistent scala code formatting."
+        echo "Format all scala sources with the following command before committing:"
+        echo
+        echo "sbt scalafmtAll"
+        echo
+        exit 1
+    fi
+fi
+EOF
+	chmod +x ${CURRENTFILE}
+fi

@@ -4,39 +4,52 @@ has_trstn: true
 
 ir_width: 4
 tdrs:
-  
-  - name: core_en
-    description: "A-Core CPU enable signal"
-    ir: 0x1
-    width: 1
-    chain_type: update
-
+  # INTERCONNECT ACCESS
   - name: databus_iface_addr
-    description: "Address for accessing data bus"
-    ir: 0x2
+    description: "Address for data bus access"
+    ir: 0x1
     width: 32
     chain_type: update
 
   - name: databus_iface_write_data
     description: "Data for data bus access"
-    ir: 0x3
+    ir: 0x2
     width: 32
     chain_type: update
 
   - name: databus_iface_write_en
     description: "Write to data bus"
+    ir: 0x3
+    width: 1
+    chain_type: update
+
+  - name: databus_iface_write_resp
+    description: "Captured write status response"
     ir: 0x4
+    width: 2
+    chain_type: capture
+
+  - name: databus_iface_read_en
+    description: "Read from data bus"
+    ir: 0x5
     width: 1
     chain_type: update
 
   - name: databus_iface_read_data
     description: "Data from data bus access"
-    ir: 0x5
+    ir: 0x6
     width: 32
     chain_type: capture
 
-  - name: databus_iface_read_en
-    description: "Read from data bus"
-    ir: 0x6
+  - name: databus_iface_read_resp
+    description: "Captured read status response"
+    ir: 0x7
+    width: 2
+    chain_type: capture
+
+  # OTHER USER-DEFINED CONTROL SIGNALS
+  - name: core_en
+    description: "A-Core CPU enable signal"
+    ir: 0x8
     width: 1
     chain_type: update

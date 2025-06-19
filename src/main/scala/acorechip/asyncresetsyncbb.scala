@@ -4,17 +4,19 @@ import chisel3._
 import chisel3.util._
 import chisel3.experimental._
 
-/** Invert active low async reset and synchronize its deassertation
-  * Use this to synchronize asyncronous resets from top-level IO
+/** Invert active low async reset and synchronize its deassertation Use this to synchronize asyncronous resets from
+  * top-level IO
   */
 class AsyncResetSyncBB(activeLow: Boolean = false) extends BlackBox with HasBlackBoxInline {
+
   val io = IO(new Bundle {
-    val clock       = Input(Clock())        // system clock
-    val areset_in   = Input(AsyncReset())   // async reset from external world with configurable polarity
-    val areset_sync = Output(AsyncReset())  // active high async reset with synchronized deassertion
+    val clock       = Input(Clock())       // system clock
+    val areset_in   = Input(AsyncReset())  // async reset from external world with configurable polarity
+    val areset_sync = Output(AsyncReset()) // active high async reset with synchronized deassertion
   })
+
   val polarity = if (activeLow) "negedge" else "posedge"
-  val level = if (activeLow) "!areset_in" else "areset_in"
+  val level    = if (activeLow) "!areset_in" else "areset_in"
 
   override def desiredName = s"AsyncResetSyncBB_$polarity"
 
@@ -39,4 +41,5 @@ class AsyncResetSyncBB(activeLow: Boolean = false) extends BlackBox with HasBlac
     |endmodule
     """.stripMargin
   )
+
 }

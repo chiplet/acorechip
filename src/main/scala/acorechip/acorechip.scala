@@ -130,9 +130,6 @@ class ACoreChip(
     n_cores = 1
   ))
 
-  // For now, the RTC is just our system clock
-  int_ctrl.io.rtc := clock
-
   val errorSlave = Module(new AXI4LError(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width
@@ -209,6 +206,14 @@ class ACoreChip(
   // ================================== Connections between modules ====================================
 
   interconnect.clk_rst := clk_rst
+
+  // For now, the RTC is just our system clock
+  int_ctrl.io.rtc := clock
+
+  // Connect interrupts
+  core.zip(int_ctrl.io.ipis).foreach({ case (acb, irq) => acb.io.irq.sw := irq })
+  core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
+  core.foreach(_.io.irq.ext := 0.U)
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port

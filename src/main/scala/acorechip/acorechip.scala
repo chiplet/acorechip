@@ -210,24 +210,6 @@ class ACoreChip(
 
   interconnect.clk_rst := clk_rst
 
-<<<<<<< HEAD
-  // Connect axi4l masters to crossbar
-  jtag_debug.axi4l <> interconnect.slave_ports(0)
-  core.io.dmem <> interconnect.slave_ports(1)
-
-  core.io.irq.sw  := int_ctrl.io.ipis(0)
-  core.io.irq.ext := 0.U
-  core.io.irq.tmr := 0.U
-
-  for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.slave_ports(i + 2) <> module.io.axi4l
-    module.clk_rst := clk_rst
-  }
-
-  progmemArb.slave_ports(0) <> progmemCut.master_port
-
-=======
->>>>>>> v4.0_RC
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
   interconnect.master_ports(1) <> progmem.slave_port

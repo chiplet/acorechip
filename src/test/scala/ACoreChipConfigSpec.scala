@@ -22,6 +22,8 @@ class ACoreChipConfigSpec extends AnyFlatSpec with should.Matchers {
     // acorechip config
     acorechip_config.progmem_depth should be { 16 }
     acorechip_config.datamem_depth should be { 16 }
+    acorechip_config.number_of_cores should be { 1 }
+    acorechip_config.icache should be { true }
     acorechip_config.memory_bus.extra_masters.dmas.size should be { 2 }
     acorechip_config.memory_bus.extra_masters.dmas(0).use should be { true }
     acorechip_config.memory_bus.extra_masters.dmas(0).fifo_depth should be { 2 }

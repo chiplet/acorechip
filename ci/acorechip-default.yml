@@ -8,6 +8,8 @@ core_config:
   debug: false
 progmem_depth: 16
 datamem_depth: 16
+number_of_cores: 1
+icache: true
 memory_bus:
   extra_masters:
     dmas: [

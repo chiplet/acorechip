@@ -44,8 +44,9 @@ class ACoreChipIO(
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
   // uart
-  val tx = if (tx_en) Some(Output(Bool())) else None
-  val rx = if (rx_en) Some(Input(Bool())) else None
+  val tx        = if (tx_en) Some(Output(Bool())) else None
+  val rx        = if (rx_en) Some(Input(Bool())) else None
+  val interrupt = Output(Bool())
   // Debug interface
   val debug = if (enable_debug) Some(DebugIO()) else None
 }
@@ -136,7 +137,7 @@ class ACoreChip(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width,
     n_cores = 1,
-    int_srcs = Seq(ExtInterruptSource("DMA", "Platform DMA")),
+    int_srcs = Seq(ExtInterruptSource("DMA", "Platform DMA"), ExtInterruptSource("UART", "UART")),
     prio_width = 4
   ))
 
@@ -173,7 +174,7 @@ class ACoreChip(
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
     MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
     MemoryRange(begin = "h3000_3000", depth = 8, mode = MemoryMode.RW, name = "AXI4LTIMERIPI"),
-    MemoryRange(begin = "h3000_4000", depth = 24, mode = MemoryMode.RW, name = "AXI4LPLIC"),
+    MemoryRange(begin = "h3000_4000", depth = 24, mode = MemoryMode.RW, name = "AXI4LPLIC")
   )
 
   // Entries to be added to the crossbar memory map
@@ -224,8 +225,9 @@ class ACoreChip(
   // Connect interrupts
   core.zip(int_ctrl.io.ipis).foreach({ case (acb, irq) => acb.io.irq.sw := irq })
   core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
-  core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq})
+  core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
   pli_ctrl.io.int_src(0) := master_list(0).io.done_trigger
+  pli_ctrl.io.int_src(1) := uart.io.interrupt
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
@@ -337,8 +339,9 @@ class ACoreChip(
   gpio.io.in_vec := io.gpi
 
   // uart
-  io.tx.get  := uart.io.tx
-  uart.io.rx := io.rx.getOrElse(true.B)
+  io.tx.get    := uart.io.tx
+  uart.io.rx   := io.rx.getOrElse(true.B)
+  io.interrupt := uart.io.interrupt
 
   // fault goes high if any core fault signal is high
   io.core_fault := core.map(_.io.core_fault).reduce(_ | _)

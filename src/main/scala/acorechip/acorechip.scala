@@ -44,9 +44,8 @@ class ACoreChipIO(
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
   // uart
-  val tx        = if (tx_en) Some(Output(Bool())) else None
-  val rx        = if (rx_en) Some(Input(Bool())) else None
-  val interrupt = Output(Bool())
+  val tx = if (tx_en) Some(Output(Bool())) else None
+  val rx = if (rx_en) Some(Input(Bool())) else None
   // Debug interface
   val debug = if (enable_debug) Some(DebugIO()) else None
 }
@@ -227,7 +226,7 @@ class ACoreChip(
   core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
   core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
   pli_ctrl.io.int_src(0) := master_list(0).io.done_trigger
-  pli_ctrl.io.int_src(1) := uart.io.interrupt
+  pli_ctrl.io.int_src(1) := uart.io.tx_fifo_empty || uart.io.rx_fifo_full || uart.io.rx_error
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
@@ -339,9 +338,8 @@ class ACoreChip(
   gpio.io.in_vec := io.gpi
 
   // uart
-  io.tx.get    := uart.io.tx
-  uart.io.rx   := io.rx.getOrElse(true.B)
-  io.interrupt := uart.io.interrupt
+  io.tx.get  := uart.io.tx
+  uart.io.rx := io.rx.getOrElse(true.B)
 
   // fault goes high if any core fault signal is high
   io.core_fault := core.map(_.io.core_fault).reduce(_ | _)

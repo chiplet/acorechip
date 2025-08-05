@@ -22,6 +22,7 @@ import jtag.config._
 import acorechip.config._
 import genericblocks.asyncqueue._
 import genericblocks.asyncqueue.modules._
+import genericblocks.static_clkdiv._
 
 import java.nio.file.Paths
 import scala.collection.immutable.ListMap
@@ -129,14 +130,14 @@ class ACoreChip(
   val int_ctrl = Module(new AXI4LTimerIPI(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width,
-    n_cores = 1
+    n_cores = acorechip_config.number_of_cores
   ))
 
   val pli_ctrl = Module(new AXI4LPLICtrl(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width,
-    n_cores = 1,
-    int_srcs = Seq(ExtInterruptSource("DMA", "Platform DMA"), ExtInterruptSource("UART", "UART")),
+    n_cores = acorechip_config.number_of_cores,
+    int_srcs = Seq(ExtInterruptSource("DMA", "Platform DMA"), ExtInterruptSource("UART", "UART RX fifo has data")),
     prio_width = 4
   ))
 
@@ -218,15 +219,17 @@ class ACoreChip(
 
   interconnect.clk_rst := clk_rst
 
-  // For now, the RTC is just our system clock
-  int_ctrl.io.rtc := clock
+  val rtcClockDiv = Module(new ClkDiv3)
+  rtcClockDiv.io.clock_in := clock
+  // For now, the RTC is just our system clock divided by 3
+  int_ctrl.io.rtc := rtcClockDiv.io.clock_out
 
   // Connect interrupts
   core.zip(int_ctrl.io.ipis).foreach({ case (acb, irq) => acb.io.irq.sw := irq })
   core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
   core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
   pli_ctrl.io.int_src(0) := master_list(0).io.done_trigger
-  pli_ctrl.io.int_src(1) := uart.io.tx_fifo_empty || uart.io.rx_fifo_full || uart.io.rx_error
+  pli_ctrl.io.int_src(1) := uart.io.rx_fifo_not_empty
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port

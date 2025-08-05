@@ -204,7 +204,7 @@ class ACoreChip(
         depth = 6,
         name = dma_name
       ))
-      dma.clk_rst := clk_rst
+      dma.clk_rst          := clk_rst
       dma.io.start_trigger.foreach(_ := 0.U)
       // One header file for all dmas is enough if they don't have any separating features
       if (gen_cheaders) genCHeaders(dma.memory_map, Paths.get(ch_target_dir, "/acore-dma.h").toString(), "dma", false)
@@ -226,7 +226,7 @@ class ACoreChip(
   core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
   core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
   pli_ctrl.io.int_src(0) := master_list(0).io.done_trigger.reduce(_ | _)
-  pli_ctrl.io.int_src(1) := uart.io.tx_fifo_empty || uart.io.rx_fifo_full || uart.io.rx_error
+  pli_ctrl.io.int_src(1) := uart.io.rx_fifo_not_empty
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
@@ -327,9 +327,10 @@ class ACoreChip(
   for ((module, i) <- master_list.zipWithIndex) {
     module.io.axi4l.foreach(_ <> interconnect.slave_ports(
       i + acorechip_config.number_of_cores + 1 + acorechip_config.number_of_cores
-    ))
-    /* interconnect.slave_ports( i + acorechip_config.number_of_cores + 1 + acorechip_config.number_of_cores ) <>
-     * module.io.axi4l */
+    ) )
+    /*interconnect.slave_ports(
+      i + acorechip_config.number_of_cores + 1 + acorechip_config.number_of_cores
+    ) <> module.io.axi4l*/
     module.clk_rst := clk_rst
   }
 

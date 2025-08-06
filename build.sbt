@@ -32,8 +32,7 @@ lazy val acorechip = (project in file("."))
     addCompilerPlugin("edu.berkeley.cs" % "chisel3-plugin" % chiselVersion cross CrossVersion.full),
   )
   .dependsOn(
-    RootProject(uri("https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#98f2a2823083c8a9effc65bdee4e9c46c34fcc6f"))
-    // RootProject(file("/home/pro/a-core/akorsman/acoreblocks")) // for local development!
+    RootProject(uri("https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#ccfc5a45a8338174c49c18145e43e176e835d98c"))
   )
 
 // Parse the version of a submodle from the git submodule status

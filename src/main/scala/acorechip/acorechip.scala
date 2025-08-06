@@ -228,7 +228,7 @@ class ACoreChip(
   core.zip(int_ctrl.io.ipis).foreach({ case (acb, irq) => acb.io.irq.sw := irq })
   core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
   core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
-  pli_ctrl.io.int_src(0) := master_list(0).io.done_trigger
+  pli_ctrl.io.int_src(0) := { if (master_list.size > 0) master_list(0).io.done_trigger else 0.U }
   pli_ctrl.io.int_src(1) := uart.io.rx_fifo_not_empty
 
   // Connect axi4l slaves to crossbar

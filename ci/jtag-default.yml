@@ -49,7 +49,7 @@ tdrs:
 
   # OTHER USER-DEFINED CONTROL SIGNALS
   - name: core_en
-    description: "A-Core CPU enable signal"
+    description: "Core enable signals, up to 32 cores"
     ir: 0x8
-    width: 1
+    width: 32
     chain_type: update

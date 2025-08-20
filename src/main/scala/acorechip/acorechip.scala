@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-
-// Chisel module ACoreChip
-// Inititally written by Verneri Hirvonen (verneri.hirvonen@aalto.fi), 2021-05-27
-// Modified by Misbah Memon (misbah.memon@aalto.fi), 2025-06-01
-
 package acorechip
 
 import chisel3._
@@ -220,7 +215,7 @@ class ACoreChip(
   jtag_debug.clk_rst := clk_rst
 
   require(
-    jtag_config.tdrs.find(_.name == "core_en").get.width == acorechip_config.number_of_cores,
+    jtag_config.tdrs.find(_.name == "core_en").get.width >= acorechip_config.number_of_cores,
     "core_en TDR must have a control bit for each core"
   )
 
@@ -236,6 +231,11 @@ class ACoreChip(
 
   for (i <- 0 until acorechip_config.number_of_cores) {
     core(i).io.core_en := coreEnableSyncedToClock(i)
+
+    // TODO: add support for interrupts
+    core(i).io.irq.tmr := false.B
+    core(i).io.irq.ext := false.B
+    core(i).io.irq.sw  := false.B
   }
 
   val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>
@@ -265,8 +265,10 @@ class ACoreChip(
       fetch_data_width = 32,
       refill_data_width = 32,
       nb_ways = 4,
-      cache_size = 4096,
-      cache_line = 4
+      cache_size = 512,
+      cache_line = 4,
+      data_memory_type = "sram",
+      tag_memory_type = "reg"
     )
     val icache = Seq.tabulate(acorechip_config.number_of_cores) { i =>
       Module(new ICache(icacheConfig))

@@ -24,9 +24,7 @@ import scala.collection.immutable.ListMap
 /** IO definitions for ACoreChip */
 class ACoreChipIO(
     hasTRSTn: Boolean = false,
-    enable_debug: Boolean = false,
-    tx_en: Boolean = false,
-    rx_en: Boolean = false
+    enable_debug: Boolean = false
 ) extends Bundle {
   // Jtag IOs
   val jtag = Flipped(new TAPIO(hasTRSTn))
@@ -35,9 +33,13 @@ class ACoreChipIO(
   // Memory mapped IO
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
+
   // uart
-  val tx = if (tx_en) Some(Output(Bool())) else None
-  val rx = if (rx_en) Some(Input(Bool())) else None
+  val uart = new Bundle {
+    val tx = Output(Bool())
+    val rx = Input(Bool())
+  }
+
   // Debug interface
   val debug = if (enable_debug) Some(DebugIO()) else None
 }
@@ -65,13 +67,11 @@ class ACoreChip(
   val ch_target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
 
   val uart_tx_en = true
-  val uart_rx_en = false
+  val uart_rx_en = true
 
   val io = IO(new ACoreChipIO(
     hasTRSTn = jtag_config.has_trstn.getOrElse(false),
-    enable_debug = acorechip_config.core_config.debug,
-    tx_en = uart_tx_en,
-    rx_en = uart_rx_en
+    enable_debug = acorechip_config.core_config.debug
   ))
 
   val clk_rst = Wire(new AXI4LClkRst)
@@ -307,8 +307,8 @@ class ACoreChip(
   gpio.io.in_vec := io.gpi
 
   // uart
-  io.tx.get  := uart.io.tx
-  uart.io.rx := io.rx.getOrElse(true.B)
+  io.uart.tx := uart.io.tx
+  uart.io.rx := io.uart.rx
 
   // fault goes high if any core fault signal is high
   io.core_fault := core.map(_.io.core_fault).reduce(_ | _)

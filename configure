@@ -142,7 +142,8 @@ clean:
 	rm -rf \$(VERILOGPATH)
 	#rm -rf \$(DEPDIR)
 
-MMOD ?=
+# Default to a main module of the package
+MMOD ?= ACoreChip
 memmap:
 	\$(SBT) 'runMain \$(PACKAGE).\$(MMOD) \$(MAINPARAMS) -td \$(VERILOGPATH) --infer-rw \$(MMOD) --repl-seq-mem -c:\$(MMOD):-o:\$(VERILOGPATH)/\$(shell echo \$(MMOD) | tr A-Z a-z).conf'
 

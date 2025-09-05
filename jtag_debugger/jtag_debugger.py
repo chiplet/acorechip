@@ -75,38 +75,6 @@ def read(tn, addr):
     print(f"rresp = 0x{rresp} ({rresp_str})")
     return read_data
 
-def status(tn):
-    # mepc
-    send_command(tn, f"irscan {tapname} 0xa")
-    mepc = send_command(tn, f"drscan {tapname} 32 0xffffffff")
-    print(f"mepc   = 0x{mepc}")
-    # mcause
-    send_command(tn, f"irscan {tapname} 0x9")
-    mcause = send_command(tn, f"drscan {tapname} 4 0b1111")
-    mcause_str = [
-        "Instruction address misaligned	",
-        "Instruction access fault",
-        "Illegal instruction",
-        "Breakpoint",
-        "Load address misaligned",
-        "Load access fault",
-        "Store/AMO address misaligned",
-        "Store/AMO access fault",
-        "Environment call from U-mode",
-        "Environment call from S-mode",
-        "Reserved",
-        "Environment call from M-mode",
-        "Instruction page fault",
-        "Load page fault",
-        "Reserved",
-        "Store/AMO page fault"
-    ][int(mcause, 16)]
-    print(f"mcause = 0x{mcause} ({mcause_str})")
-    # pc
-    send_command(tn, f"irscan {tapname} 0xb")
-    pc = send_command(tn, f"drscan {tapname} 32 0xffffffff")
-    print(f"pc     = 0x{pc}")
-
 def disable(tn):
     # mepc
     send_command(tn, f"irscan {tapname} 0x8")
@@ -134,12 +102,6 @@ class CmdParse(cmd.Cmd):
 
     def do_enable(self, line):
         enable(self.tn)
-
-    def do_status(self, line):
-        status(self.tn)
-    
-    def help_status(self):
-        print("prints the last exception cause, mepc and current pc")
 
     def do_read(self, line):
         try:

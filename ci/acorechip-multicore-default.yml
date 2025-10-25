@@ -6,6 +6,8 @@ core_config:
   perf_monitors:
     hpm_counters: [3, 6]
   debug: false
+  fpu_disable_sqrt: true
+  fpu_disable_div: true
 progmem_depth: 16
 datamem_depth: 16
 number_of_cores: 2

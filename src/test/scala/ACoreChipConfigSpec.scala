@@ -18,6 +18,8 @@ class ACoreChipConfigSpec extends AnyFlatSpec with should.Matchers {
     acorechip_config.core_config.pc_init should be { "h1000" }
     acorechip_config.core_config.debug should be { false }
     acorechip_config.core_config.perf_monitors.hpm_counters should be { Set(3, 6) }
+    acorechip_config.core_config.fpu_disable_sqrt should be { true }
+    acorechip_config.core_config.fpu_disable_div should be { true }
 
     // acorechip config
     acorechip_config.progmem_depth should be { 16 }

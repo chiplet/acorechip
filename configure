@@ -42,7 +42,8 @@ SCALAPATH=${ROOTPATH}/src/main/scala
 FIRRTL_JAR="$ROOTPATH/rocket-chip/firrtl/utils/bin/firrtl.jar"
 
 VPATHDIRS=`find ${SCALAPATH}/* -type d -exec basename '{}' ';'`
-MODULES="ACoreChip"
+MODULES="ACoreChip AXI4LSCTRLTestWrapper"
+MAIN_MODULES="ACoreChip"
 FORMAL_MODULES="LSU_AXI4L"
 PACKAGE="acorechip"
 
@@ -61,6 +62,7 @@ SCALAPATH = ${SCALAPATH}
 #\$(shell mkdir -p \$(DEPDIR) >/dev/null)
 \$(shell mkdir -p \$(VERILOGPATH) >/dev/null)
 MODULES= ${MODULES}
+MAIN_MODULES= ${MAIN_MODULES}
 FORMAL_MODULES = ${FORMAL_MODULES}
 PACKAGE=${PACKAGE}
 
@@ -133,8 +135,8 @@ done`
 # Does not track dependencies from scala source
 \$(VERILOGPATH)/%.v:  
 	\$(eval class:=\$(basename \$(notdir \$@)))
-	\$(SBT) 'runMain \$(PACKAGE).\$(class) \$(MAINPARAMS) -td \$(VERILOGPATH)' 
-
+	\$(eval module_params=\$(if \$(filter \$(class),\$(MAIN_MODULES)),\$(MAINPARAMS),))
+	\$(SBT) 'runMain \$(PACKAGE).\$(class) \$(module_params) -td \$(VERILOGPATH)' 
 clean:
 	rm -f \$(VERILOGPATH)/*.v
 	rm -f \$(VERILOGPATH)/*.anno

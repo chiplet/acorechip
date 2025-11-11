@@ -20,8 +20,8 @@ verilog/
 /*.fir
 /firrtl_black_box_resource_files.f
 **/__pycache__/
-src/test/cocotb/results.xml
-src/test/cocotb/sim_build/*
+src/test/cocotb/**/results.xml
+src/test/cocotb/**/sim_build/*
 !src/test/cocotb/**/Makefile
 
 formal/*

@@ -118,6 +118,11 @@ class ACoreChip(
     tx_fifo_depth = 8
   ))
 
+  val sctrl = Module(new AXI4LSCTRL(
+    addr_width = acorechip_config.core_config.addr_width,
+    data_width = acorechip_config.core_config.data_width
+  ))
+
   val errorSlave = Module(new AXI4LError(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width
@@ -149,7 +154,8 @@ class ACoreChip(
     ),
     MemoryRange(begin = "h2000_0000", depth = acorechip_config.datamem_depth, mode = MemoryMode.RW, name = "AXI4LSRAM"),
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
-    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART")
+    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
+    MemoryRange(begin = "h3001_0000", depth = 2, mode = MemoryMode.RW, name = "AXI4LSCTRL")
   )
 
   // Entries to be added to the crossbar memory map
@@ -200,9 +206,10 @@ class ACoreChip(
   interconnect.master_ports(2) <> ram.slave_port
   interconnect.master_ports(3) <> gpio.slave_port
   interconnect.master_ports(4) <> uart.slave_port
+  interconnect.master_ports(5) <> sctrl.slave_port
 
   for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.master_ports(i + 5) <> module.slave_port
+    interconnect.master_ports(i + 6) <> module.slave_port
     module.clk_rst := clk_rst
   }
 
@@ -212,6 +219,7 @@ class ACoreChip(
   ram.clk_rst        := clk_rst
   gpio.clk_rst       := clk_rst
   uart.clk_rst       := clk_rst
+  sctrl.clk_rst      := clk_rst
   jtag_debug.clk_rst := clk_rst
 
   require(
@@ -230,7 +238,7 @@ class ACoreChip(
   )
 
   for (i <- 0 until acorechip_config.number_of_cores) {
-    core(i).io.core_en := coreEnableSyncedToClock(i)
+    core(i).io.core_en := coreEnableSyncedToClock(i) || sctrl.out_en(i)
 
     // TODO: add support for interrupts
     core(i).io.irq.tmr := false.B

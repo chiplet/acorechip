@@ -4,9 +4,9 @@ SIM=icarus
 
 PWD=$(shell pwd)
 
-VERILOG_SOURCES = $(PWD)/../../../verilog/ACoreChip.v
+VERILOG_SOURCES = $(PWD)/../../../verilog/acorechip.v
 
-TOPLEVEL := ACoreChip
+TOPLEVEL := acorechip
 MODULE   := test_pipeline
 PLUSARGS := +elf=$(ELF_FILE)
 

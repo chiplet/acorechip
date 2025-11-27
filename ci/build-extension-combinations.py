@@ -4,7 +4,7 @@ import itertools
 import subprocess
 import os
 
-supported_extensions = ["m"]
+supported_extensions = ["m", "p"]
 
 ext_strings = []
 for i in range(len(supported_extensions)+1):

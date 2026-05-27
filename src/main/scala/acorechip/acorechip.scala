@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-
-// Chisel module ACoreChip
-// Inititally written by Verneri Hirvonen (verneri.hirvonen@aalto.fi), 2021-05-27
-// Modified by Misbah Memon (misbah.memon@aalto.fi), 2025-06-01
-
 package acorechip
 
 import chisel3._
@@ -33,9 +28,7 @@ import acoreblocks.intctrl.ExtInterruptSource
 /** IO definitions for ACoreChip */
 class ACoreChipIO(
     hasTRSTn: Boolean = false,
-    enable_debug: Boolean = false,
-    tx_en: Boolean = false,
-    rx_en: Boolean = false
+    enable_debug: Boolean = false
 ) extends Bundle {
   // Jtag IOs
   val jtag = Flipped(new TAPIO(hasTRSTn))
@@ -44,9 +37,13 @@ class ACoreChipIO(
   // Memory mapped IO
   val gpi = Input(UInt(32.W))
   val gpo = Output(UInt(32.W))
+
   // uart
-  val tx = if (tx_en) Some(Output(Bool())) else None
-  val rx = if (rx_en) Some(Input(Bool())) else None
+  val uart = new Bundle {
+    val tx = Output(Bool())
+    val rx = Input(Bool())
+  }
+
   // Debug interface
   val debug = if (enable_debug) Some(DebugIO()) else None
 }
@@ -74,13 +71,11 @@ class ACoreChip(
   val ch_target_dir = cheaders_target_dir.getOrElse(System.getProperty("user.dir"))
 
   val uart_tx_en = true
-  val uart_rx_en = false
+  val uart_rx_en = true
 
   val io = IO(new ACoreChipIO(
     hasTRSTn = jtag_config.has_trstn.getOrElse(false),
-    enable_debug = acorechip_config.core_config.debug,
-    tx_en = uart_tx_en,
-    rx_en = uart_rx_en
+    enable_debug = acorechip_config.core_config.debug
   ))
 
   val clk_rst = Wire(new AXI4LClkRst)
@@ -141,6 +136,11 @@ class ACoreChip(
     prio_width = 4
   ))
 
+  val sctrl = Module(new AXI4LSCTRL(
+    addr_width = acorechip_config.core_config.addr_width,
+    data_width = acorechip_config.core_config.data_width
+  ))
+
   val errorSlave = Module(new AXI4LError(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width
@@ -174,7 +174,8 @@ class ACoreChip(
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
     MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
     MemoryRange(begin = "h3000_3000", depth = 8, mode = MemoryMode.RW, name = "AXI4LTIMERIPI"),
-    MemoryRange(begin = "h3000_4000", depth = 24, mode = MemoryMode.RW, name = "AXI4LPLIC")
+    MemoryRange(begin = "h3000_4000", depth = 24, mode = MemoryMode.RW, name = "AXI4LPLIC"),
+    MemoryRange(begin = "h3001_0000", depth = 2, mode = MemoryMode.RW, name = "AXI4LSCTRL")
   )
 
   // Entries to be added to the crossbar memory map
@@ -239,9 +240,10 @@ class ACoreChip(
   interconnect.master_ports(4) <> uart.slave_port
   interconnect.master_ports(5) <> int_ctrl.slave_port
   interconnect.master_ports(6) <> pli_ctrl.slave_port
+  interconnect.master_ports(7) <> sctrl.slave_port
 
   for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.master_ports(i + 7) <> module.slave_port
+    interconnect.master_ports(i + 8) <> module.slave_port
     module.clk_rst := clk_rst
   }
 
@@ -253,10 +255,11 @@ class ACoreChip(
   uart.clk_rst       := clk_rst
   int_ctrl.clk_rst   := clk_rst
   pli_ctrl.clk_rst   := clk_rst
+  sctrl.clk_rst      := clk_rst
   jtag_debug.clk_rst := clk_rst
 
   require(
-    jtag_config.tdrs.find(_.name == "core_en").get.width == acorechip_config.number_of_cores,
+    jtag_config.tdrs.find(_.name == "core_en").get.width >= acorechip_config.number_of_cores,
     "core_en TDR must have a control bit for each core"
   )
 
@@ -271,7 +274,12 @@ class ACoreChip(
   )
 
   for (i <- 0 until acorechip_config.number_of_cores) {
-    core(i).io.core_en := coreEnableSyncedToClock(i)
+    core(i).io.core_en := coreEnableSyncedToClock(i) || sctrl.out_en(i)
+
+    // TODO: add support for interrupts
+    core(i).io.irq.tmr := false.B
+    core(i).io.irq.ext := false.B
+    core(i).io.irq.sw  := false.B
   }
 
   val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>
@@ -301,8 +309,10 @@ class ACoreChip(
       fetch_data_width = 32,
       refill_data_width = 32,
       nb_ways = 4,
-      cache_size = 4096,
-      cache_line = 4
+      cache_size = 512,
+      cache_line = 4,
+      data_memory_type = "sram",
+      tag_memory_type = "reg"
     )
     val icache = Seq.tabulate(acorechip_config.number_of_cores) { i =>
       Module(new ICache(icacheConfig))
@@ -341,8 +351,8 @@ class ACoreChip(
   gpio.io.in_vec := io.gpi
 
   // uart
-  io.tx.get  := uart.io.tx
-  uart.io.rx := io.rx.getOrElse(true.B)
+  io.uart.tx := uart.io.tx
+  uart.io.rx := io.uart.rx
 
   // fault goes high if any core fault signal is high
   io.core_fault := core.map(_.io.core_fault).reduce(_ | _)

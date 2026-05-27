@@ -13,6 +13,14 @@ resolvers += "A-Core Gitlab" at "https://gitlab.com/api/v4/groups/13348068/-/pac
 
 val chiselVersion = "3.5.6"
 
+val acoreblocksCommit =
+  sys.env.getOrElse(
+    "ACOREBLOCKS_COMMIT",
+    "11cbb7040906eafb528e9ff109e4c0377503ff33"
+  )
+
+val showCommit = taskKey[Unit]("Shows the acoreblocks commit hash")
+
 lazy val acorechip = (project in file("."))
   .settings(
     name := "acorechip",
@@ -20,7 +28,6 @@ lazy val acorechip = (project in file("."))
       "edu.berkeley.cs" %% "chisel3" % chiselVersion,
       "edu.berkeley.cs" %% "chiseltest" % "0.5.1",
       "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0",
-      //"Chisel-blocks"   %% "acoreblocks" % "3.0.0",
     ),
     scalacOptions ++= Seq(
       "-language:reflectiveCalls",
@@ -30,9 +37,13 @@ lazy val acorechip = (project in file("."))
       "-P:chiselplugin:genBundleElements",
     ),
     addCompilerPlugin("edu.berkeley.cs" % "chisel3-plugin" % chiselVersion cross CrossVersion.full),
+    showCommit := {
+      println(s"Using acoreblocks commit $acoreblocksCommit")
+    }
   )
   .dependsOn(
-    RootProject(uri("https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#ccfc5a45a8338174c49c18145e43e176e835d98c"))
+    //RootProject(uri(s"https://gitlab.com/a-core/a-core_chisel/acoreblocks.git#$acoreblocksCommit"))
+    RootProject(uri("/Users/akorsman/Documents/projects/interrupt_dev/acoreblocks"))
   )
 
 // Parse the version of a submodle from the git submodule status

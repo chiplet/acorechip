@@ -11,6 +11,7 @@ include:
     file:
       - /jobs/sanity_checks.yml
       - /jobs/lint_scala.yml
+      - /jobs/test_cocotb.yml
       - /jobs/publish_docs.yml
 
 test-build:
@@ -32,3 +33,4 @@ test-chiseltest:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
       when: always
     - when: manual
+    

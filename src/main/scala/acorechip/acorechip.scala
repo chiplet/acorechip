@@ -280,11 +280,6 @@ class ACoreChip(
 
   for (i <- 0 until acorechip_config.number_of_cores) {
     core(i).io.core_en := coreEnableSyncedToClock(i) || sctrl.out_en(i)
-
-    // TODO: add support for interrupts
-    core(i).io.irq.tmr := false.B
-    core(i).io.irq.ext := false.B
-    core(i).io.irq.sw  := false.B
   }
 
   val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>

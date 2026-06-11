@@ -132,7 +132,11 @@ class ACoreChip(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width,
     n_cores = acorechip_config.number_of_cores,
-    int_srcs = Seq(ExtInterruptSource("DMA", "Platform DMA"), ExtInterruptSource("UART", "UART RX fifo has data")),
+    int_srcs = Seq(
+      ExtInterruptSource("DMA", "Platform DMA"),
+      ExtInterruptSource("UART", "UART RX fifo has data"),
+      ExtInterruptSource("GPI", "IO interrupt")
+    ),
     prio_width = 4
   ))
 
@@ -231,6 +235,7 @@ class ACoreChip(
   core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
   pli_ctrl.io.int_src(0) := { if (master_list.size > 0) master_list(0).io.done_trigger else 0.U }
   pli_ctrl.io.int_src(1) := uart.io.rx_fifo_not_empty
+  pli_ctrl.io.int_src(2) := io.gpi(0)
 
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port

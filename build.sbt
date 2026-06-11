@@ -16,7 +16,7 @@ val chiselVersion = "3.5.6"
 val acoreblocksCommit =
   sys.env.getOrElse(
     "ACOREBLOCKS_COMMIT",
-    "11cbb7040906eafb528e9ff109e4c0377503ff33"
+    "44f1bd87b02fd8a74e46765393b9ece4edce3030"
   )
 
 val showCommit = taskKey[Unit]("Shows the acoreblocks commit hash")

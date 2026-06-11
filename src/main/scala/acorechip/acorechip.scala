@@ -176,7 +176,7 @@ class ACoreChip(
     ),
     MemoryRange(begin = "h2000_0000", depth = acorechip_config.datamem_depth, mode = MemoryMode.RW, name = "AXI4LSRAM"),
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
-    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
+    MemoryRange(begin = "h3000_1000", depth = 6, mode = MemoryMode.W, name = "AXI4LUART"),
     MemoryRange(begin = "h3000_3000", depth = 8, mode = MemoryMode.RW, name = "AXI4LTIMERIPI"),
     MemoryRange(begin = "h4000_0000", depth = 26, mode = MemoryMode.RW, name = "AXI4LPLIC"),
     MemoryRange(begin = "h3001_0000", depth = 2, mode = MemoryMode.RW, name = "AXI4LSCTRL")

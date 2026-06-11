@@ -28,6 +28,7 @@ lazy val acorechip = (project in file("."))
       "edu.berkeley.cs" %% "chisel3" % chiselVersion,
       "edu.berkeley.cs" %% "chiseltest" % "0.5.1",
       "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0",
+      // "Chisel-blocks"   %% "acoreblocks" % "3.0.0-145-g8427ce2-SNAPSHOT",
     ),
     scalacOptions ++= Seq(
       "-language:reflectiveCalls",

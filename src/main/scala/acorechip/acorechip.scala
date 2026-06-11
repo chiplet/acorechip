@@ -17,9 +17,13 @@ import jtag.config._
 import acorechip.config._
 import genericblocks.asyncqueue._
 import genericblocks.asyncqueue.modules._
+import genericblocks.static_clkdiv._
 
 import java.nio.file.Paths
 import scala.collection.immutable.ListMap
+import acoreblocks.intctrl.AXI4LTimerIPI
+import acoreblocks.intctrl.AXI4LPLICtrl
+import acoreblocks.intctrl.ExtInterruptSource
 
 /** IO definitions for ACoreChip */
 class ACoreChipIO(
@@ -118,6 +122,24 @@ class ACoreChip(
     tx_fifo_depth = 8
   ))
 
+  val int_ctrl = Module(new AXI4LTimerIPI(
+    addr_width = acorechip_config.core_config.addr_width,
+    data_width = acorechip_config.core_config.data_width,
+    n_cores = acorechip_config.number_of_cores
+  ))
+
+  val pli_ctrl = Module(new AXI4LPLICtrl(
+    addr_width = acorechip_config.core_config.addr_width,
+    data_width = acorechip_config.core_config.data_width,
+    n_cores = acorechip_config.number_of_cores,
+    int_srcs = Seq(
+      ExtInterruptSource("DMA", "Platform DMA"),
+      ExtInterruptSource("UART", "UART RX fifo has data"),
+      ExtInterruptSource("GPI", "IO interrupt")
+    ),
+    prio_width = 4
+  ))
+
   val sctrl = Module(new AXI4LSCTRL(
     addr_width = acorechip_config.core_config.addr_width,
     data_width = acorechip_config.core_config.data_width
@@ -154,7 +176,9 @@ class ACoreChip(
     ),
     MemoryRange(begin = "h2000_0000", depth = acorechip_config.datamem_depth, mode = MemoryMode.RW, name = "AXI4LSRAM"),
     MemoryRange(begin = "h3000_0000", depth = 5, mode = MemoryMode.RW, name = "AXI4LGPIO"),
-    MemoryRange(begin = "h3000_1000", depth = 4, mode = MemoryMode.W, name = "AXI4LUART"),
+    MemoryRange(begin = "h3000_1000", depth = 6, mode = MemoryMode.W, name = "AXI4LUART"),
+    MemoryRange(begin = "h3000_3000", depth = 8, mode = MemoryMode.RW, name = "AXI4LTIMERIPI"),
+    MemoryRange(begin = "h4000_0000", depth = 26, mode = MemoryMode.RW, name = "AXI4LPLIC"),
     MemoryRange(begin = "h3001_0000", depth = 2, mode = MemoryMode.RW, name = "AXI4LSCTRL")
   )
 
@@ -200,16 +224,31 @@ class ACoreChip(
 
   interconnect.clk_rst := clk_rst
 
+  val rtcClockDiv = Module(new ClkDiv3)
+  rtcClockDiv.io.clock_in := clock
+  // For now, the RTC is just our system clock divided by 3
+  int_ctrl.io.rtc := rtcClockDiv.io.clock_out
+
+  // Connect interrupts
+  core.zip(int_ctrl.io.ipis).foreach({ case (acb, irq) => acb.io.irq.sw := irq })
+  core.zip(int_ctrl.io.tmrs).foreach({ case (acb, irq) => acb.io.irq.tmr := irq })
+  core.zip(pli_ctrl.io.irqs).foreach({ case (acb, irq) => acb.io.irq.ext := irq })
+  pli_ctrl.io.int_src(0) := { if (master_list.size > 0) master_list(0).io.done_trigger else 0.U }
+  pli_ctrl.io.int_src(1) := uart.io.rx_fifo_not_empty
+  pli_ctrl.io.int_src(2) := io.gpi(0)
+
   // Connect axi4l slaves to crossbar
   interconnect.master_ports(0) <> errorSlave.slave_port
   interconnect.master_ports(1) <> progmem.slave_port
   interconnect.master_ports(2) <> ram.slave_port
   interconnect.master_ports(3) <> gpio.slave_port
   interconnect.master_ports(4) <> uart.slave_port
-  interconnect.master_ports(5) <> sctrl.slave_port
+  interconnect.master_ports(5) <> int_ctrl.slave_port
+  interconnect.master_ports(6) <> pli_ctrl.slave_port
+  interconnect.master_ports(7) <> sctrl.slave_port
 
   for ((module, i) <- master_list.zipWithIndex) {
-    interconnect.master_ports(i + 6) <> module.slave_port
+    interconnect.master_ports(i + 8) <> module.slave_port
     module.clk_rst := clk_rst
   }
 
@@ -219,6 +258,8 @@ class ACoreChip(
   ram.clk_rst        := clk_rst
   gpio.clk_rst       := clk_rst
   uart.clk_rst       := clk_rst
+  int_ctrl.clk_rst   := clk_rst
+  pli_ctrl.clk_rst   := clk_rst
   sctrl.clk_rst      := clk_rst
   jtag_debug.clk_rst := clk_rst
 
@@ -239,11 +280,6 @@ class ACoreChip(
 
   for (i <- 0 until acorechip_config.number_of_cores) {
     core(i).io.core_en := coreEnableSyncedToClock(i) || sctrl.out_en(i)
-
-    // TODO: add support for interrupts
-    core(i).io.irq.tmr := false.B
-    core(i).io.irq.ext := false.B
-    core(i).io.irq.sw  := false.B
   }
 
   val dmemConv = Seq.tabulate(acorechip_config.number_of_cores) { i =>
@@ -333,6 +369,8 @@ class ACoreChip(
     genCHeaders(memory_map, Paths.get(ch_target_dir, "/a-core.h").toString(), "a_core", false)
     genCHeaders(gpio.memory_map, Paths.get(ch_target_dir, "/acore-gpio.h").toString(), "gpio", false)
     genCHeaders(uart.memory_map, Paths.get(ch_target_dir, "/acore-uart.h").toString(), "uart", false)
+    genCHeaders(int_ctrl.memory_map, Paths.get(ch_target_dir, "/acore-tmr-irq.h").toString(), "tmr_irq", false)
+    genCHeaders(pli_ctrl.memory_map, Paths.get(ch_target_dir, "/acore-plic.h").toString(), "plic", false)
   }
 
 }

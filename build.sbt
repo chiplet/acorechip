@@ -16,7 +16,7 @@ val chiselVersion = "3.5.6"
 val acoreblocksCommit =
   sys.env.getOrElse(
     "ACOREBLOCKS_COMMIT",
-    "11cbb7040906eafb528e9ff109e4c0377503ff33"
+    "44f1bd87b02fd8a74e46765393b9ece4edce3030"
   )
 
 val showCommit = taskKey[Unit]("Shows the acoreblocks commit hash")
@@ -28,7 +28,6 @@ lazy val acorechip = (project in file("."))
       "edu.berkeley.cs" %% "chisel3" % chiselVersion,
       "edu.berkeley.cs" %% "chiseltest" % "0.5.1",
       "edu.berkeley.cs" %% "chisel-iotesters" % "2.5.0",
-      // "Chisel-blocks"   %% "acoreblocks" % "3.0.0-145-g8427ce2-SNAPSHOT",
     ),
     scalacOptions ++= Seq(
       "-language:reflectiveCalls",

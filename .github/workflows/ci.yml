@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - v4.0_RC
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scala:
+    name: Scala format and tests
+    runs-on: craci
+    timeout-minutes: 60
+    env:
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+          cache: sbt
+
+      - name: Trust system CA bundle in Java
+        run: |
+          set -euo pipefail
+          truststore="${RUNNER_TEMP}/system-cacerts.jks"
+          cp "${JAVA_HOME}/lib/security/cacerts" "${truststore}"
+          awk '
+            /BEGIN CERTIFICATE/ { n++ }
+            { print > (ENVIRON["RUNNER_TEMP"] "/system-ca-" n ".crt") }
+          ' /etc/ssl/certs/ca-certificates.crt
+          for cert in "${RUNNER_TEMP}"/system-ca-*.crt; do
+            alias="system-ca-$(basename "${cert}" .crt)"
+            keytool -importcert -noprompt -trustcacerts \
+              -alias "${alias}" \
+              -file "${cert}" \
+              -keystore "${truststore}" \
+              -storepass changeit >/dev/null 2>&1 || true
+          done
+          keytool -list -keystore "${truststore}" -storepass changeit >/dev/null
+          {
+            echo "JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+            echo "SBT_OPTS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up sbt
+        run: |
+          curl -fsSL -o /tmp/sbt.tgz https://github.com/sbt/sbt/releases/download/v1.9.9/sbt-1.9.9.tgz
+          tar -xzf /tmp/sbt.tgz -C /tmp
+          echo "/tmp/sbt/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git URL rewrites
+        run: |
+          git config --global protocol.version 2
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
+
+      - name: Initialize submodules
+        run: ./init_submodules.sh
+
+      - name: Generate Makefile
+        run: ./configure
+
+      - name: Check formatting and run tests
+        run: sbt 'clean; scalafmtCheckAll; test'
+
+  build:
+    name: Extension combination build
+    runs-on: craci
+    timeout-minutes: 120
+    env:
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+          cache: sbt
+
+      - name: Trust system CA bundle in Java
+        run: |
+          set -euo pipefail
+          truststore="${RUNNER_TEMP}/system-cacerts.jks"
+          cp "${JAVA_HOME}/lib/security/cacerts" "${truststore}"
+          awk '
+            /BEGIN CERTIFICATE/ { n++ }
+            { print > (ENVIRON["RUNNER_TEMP"] "/system-ca-" n ".crt") }
+          ' /etc/ssl/certs/ca-certificates.crt
+          for cert in "${RUNNER_TEMP}"/system-ca-*.crt; do
+            alias="system-ca-$(basename "${cert}" .crt)"
+            keytool -importcert -noprompt -trustcacerts \
+              -alias "${alias}" \
+              -file "${cert}" \
+              -keystore "${truststore}" \
+              -storepass changeit >/dev/null 2>&1 || true
+          done
+          keytool -list -keystore "${truststore}" -storepass changeit >/dev/null
+          {
+            echo "JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+            echo "SBT_OPTS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up sbt
+        run: |
+          curl -fsSL -o /tmp/sbt.tgz https://github.com/sbt/sbt/releases/download/v1.9.9/sbt-1.9.9.tgz
+          tar -xzf /tmp/sbt.tgz -C /tmp
+          echo "/tmp/sbt/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git URL rewrites
+        run: |
+          git config --global protocol.version 2
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
+
+      - name: Initialize submodules
+        run: ./init_submodules.sh
+
+      - name: Build extension combinations
+        run: ./ci/build-extension-combinations.py
+
+  verilog:
+    name: Publish Verilog
+    runs-on: craci
+    timeout-minutes: 60
+    env:
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+          cache: sbt
+
+      - name: Trust system CA bundle in Java
+        run: |
+          set -euo pipefail
+          truststore="${RUNNER_TEMP}/system-cacerts.jks"
+          cp "${JAVA_HOME}/lib/security/cacerts" "${truststore}"
+          awk '
+            /BEGIN CERTIFICATE/ { n++ }
+            { print > (ENVIRON["RUNNER_TEMP"] "/system-ca-" n ".crt") }
+          ' /etc/ssl/certs/ca-certificates.crt
+          for cert in "${RUNNER_TEMP}"/system-ca-*.crt; do
+            alias="system-ca-$(basename "${cert}" .crt)"
+            keytool -importcert -noprompt -trustcacerts \
+              -alias "${alias}" \
+              -file "${cert}" \
+              -keystore "${truststore}" \
+              -storepass changeit >/dev/null 2>&1 || true
+          done
+          keytool -list -keystore "${truststore}" -storepass changeit >/dev/null
+          {
+            echo "JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+            echo "SBT_OPTS=-Djavax.net.ssl.trustStore=${truststore} -Djavax.net.ssl.trustStorePassword=changeit"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up sbt
+        run: |
+          curl -fsSL -o /tmp/sbt.tgz https://github.com/sbt/sbt/releases/download/v1.9.9/sbt-1.9.9.tgz
+          tar -xzf /tmp/sbt.tgz -C /tmp
+          echo "/tmp/sbt/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git URL rewrites
+        run: |
+          git config --global protocol.version 2
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
+
+      - name: Initialize submodules
+        run: ./init_submodules.sh
+
+      - name: Generate Verilog
+        run: |
+          ./configure
+          make ACoreChip
+
+      - name: Upload Verilog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: acorechip-verilog
+          path: verilog/
+          if-no-files-found: error
